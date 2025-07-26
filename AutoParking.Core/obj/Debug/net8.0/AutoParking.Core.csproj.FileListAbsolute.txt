@@ -1,0 +1,12 @@
+C:\Users\Sistem\AutoParking\AutoParking.Core\bin\Debug\net8.0\AutoParking.Core.deps.json
+C:\Users\Sistem\AutoParking\AutoParking.Core\bin\Debug\net8.0\AutoParking.Core.dll
+C:\Users\Sistem\AutoParking\AutoParking.Core\bin\Debug\net8.0\AutoParking.Core.pdb
+C:\Users\Sistem\AutoParking\AutoParking.Core\obj\Debug\net8.0\AutoParking.Core.csproj.AssemblyReference.cache
+C:\Users\Sistem\AutoParking\AutoParking.Core\obj\Debug\net8.0\AutoParking.Core.GeneratedMSBuildEditorConfig.editorconfig
+C:\Users\Sistem\AutoParking\AutoParking.Core\obj\Debug\net8.0\AutoParking.Core.AssemblyInfoInputs.cache
+C:\Users\Sistem\AutoParking\AutoParking.Core\obj\Debug\net8.0\AutoParking.Core.AssemblyInfo.cs
+C:\Users\Sistem\AutoParking\AutoParking.Core\obj\Debug\net8.0\AutoParking.Core.csproj.CoreCompileInputs.cache
+C:\Users\Sistem\AutoParking\AutoParking.Core\obj\Debug\net8.0\AutoParking.Core.dll
+C:\Users\Sistem\AutoParking\AutoParking.Core\obj\Debug\net8.0\refint\AutoParking.Core.dll
+C:\Users\Sistem\AutoParking\AutoParking.Core\obj\Debug\net8.0\AutoParking.Core.pdb
+C:\Users\Sistem\AutoParking\AutoParking.Core\obj\Debug\net8.0\ref\AutoParking.Core.dll

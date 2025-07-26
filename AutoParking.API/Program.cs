@@ -1,0 +1,116 @@
+using Microsoft.AspNetCore.Builder;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Configuration;
+using Google.Cloud.Firestore;
+using AutoParking.Core.Interfaces;
+using AutoParking.Infrastructure.Services;
+using AutoParking.Application.Interfaces;
+using AutoParking.Application.Services;
+using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.IdentityModel.Tokens;
+using System.Text;
+using Google.Apis.Auth.OAuth2;
+using Microsoft.AspNetCore.Authentication;
+using System.Security.Claims;
+using FirebaseAdmin;
+
+
+var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddCors(options =>
+{
+    options.AddDefaultPolicy(policy =>
+    {
+        policy.WithOrigins("http://localhost:4200", "https://localhost:4200")
+              .AllowAnyHeader()
+              .AllowAnyMethod()
+        .AllowCredentials();
+           
+    });
+});
+
+builder.Services.AddControllers()
+    .AddJsonOptions(options =>
+    {
+        options.JsonSerializerOptions.PropertyNameCaseInsensitive = true;
+        options.JsonSerializerOptions.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull;
+    });
+builder.Services.AddEndpointsApiExplorer();
+
+
+string projectId = builder.Configuration["Firebase:ProjectId"];
+string credentialsPath = @"C:\Users\Sistem\AutoParking\AutoParking.API\firebase-credentials.json";
+
+if (!Path.IsPathRooted(credentialsPath))
+{
+    credentialsPath = Path.Combine(Directory.GetCurrentDirectory(), credentialsPath);
+}
+
+Environment.SetEnvironmentVariable("GOOGLE_APPLICATION_CREDENTIALS", credentialsPath);
+var db = FirestoreDb.Create(projectId);
+builder.Services.AddSingleton(db);
+
+
+builder.Services.AddScoped<IFirebaseService, FirebaseService>();
+builder.Services.AddScoped<IUserService, UserService>();
+builder.Services.AddScoped<IAutoParkService, AutoParkService>();
+builder.Services.AddScoped<IAuthService, FirebaseAuthService>();
+builder.Services.AddScoped<AutoParking.Application.Interfaces.ITokenHandler, AutoParking.Application.Services.TokenHandler>();
+builder.Services.AddScoped<IHashService, HashService>();
+builder.Services.AddScoped<IFileStorageService, FirebaseStorageService>();
+builder.Services.AddScoped<IFileService, FileService>();
+builder.Services.AddScoped<IParkSpotService, ParkSpotService>();
+builder.Services.AddScoped<ICommentService, CommentService>();
+builder.Services.AddScoped<IWorkerService, WorkerService>();
+builder.Services.AddScoped<IPricingService, PricingService>();
+builder.Services.AddScoped<IAuthenticatedUserService, AuthenticatedUserService>();
+
+
+builder.Services.AddAutoMapper(AppDomain.CurrentDomain.GetAssemblies());
+
+FirebaseApp.Create(new AppOptions()
+{
+    Credential = GoogleCredential.FromFile("C:\\Users\\Sistem\\AutoParking\\AutoParking.API\\firebase-credentials.json"),
+   
+});
+
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.Authority = $"https://securetoken.google.com/{projectId}";
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidIssuer = $"https://securetoken.google.com/{projectId}",
+            ValidateAudience = true,
+            ValidAudience = projectId,
+            ValidateLifetime = true,
+            ValidateIssuerSigningKey = true
+        };
+        
+        // Hata ayıklama için:
+        options.Events = new JwtBearerEvents
+        {
+            OnAuthenticationFailed = context =>
+            {
+                Console.WriteLine("Authentication failed: " + context.Exception.Message);
+                return Task.CompletedTask;
+            },
+            OnTokenValidated = context =>
+            {
+                Console.WriteLine("Token successfully validated");
+                return Task.CompletedTask;
+            }
+        };
+    });
+var app = builder.Build();
+
+app.UseHttpsRedirection();
+app.UseCors();
+app.UseAuthentication();
+
+app.UseAuthorization();
+app.MapControllers();
+
+app.Run();
+

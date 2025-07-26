@@ -1,0 +1,12 @@
+{
+  "Version": 1,
+  "Hash": "z1qz8CobaHx+3GEdNw21fpwrDjd+uaBi3grVh3YJrdI=",
+  "Source": "AutoParking.API",
+  "BasePath": "_content/AutoParking.API",
+  "Mode": "Default",
+  "ManifestType": "Build",
+  "ReferencedProjectsConfiguration": [],
+  "DiscoveryPatterns": [],
+  "Assets": [],
+  "Endpoints": []
+}
