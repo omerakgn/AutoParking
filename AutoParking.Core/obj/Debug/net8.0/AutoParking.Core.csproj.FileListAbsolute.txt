@@ -10,3 +10,4 @@ C:\Users\Sistem\AutoParking\AutoParking.Core\obj\Debug\net8.0\AutoParking.Core.d
 C:\Users\Sistem\AutoParking\AutoParking.Core\obj\Debug\net8.0\refint\AutoParking.Core.dll
 C:\Users\Sistem\AutoParking\AutoParking.Core\obj\Debug\net8.0\AutoParking.Core.pdb
 C:\Users\Sistem\AutoParking\AutoParking.Core\obj\Debug\net8.0\ref\AutoParking.Core.dll
+C:\Users\Sistem\AutoParking\AutoParking.Core\obj\Debug\net8.0\AutoParking.Core.sourcelink.json

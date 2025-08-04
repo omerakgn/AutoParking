@@ -13,3 +13,4 @@ C:\Users\Sistem\AutoParking\AutoParking.Application\obj\Debug\net8.0\AutoParking
 C:\Users\Sistem\AutoParking\AutoParking.Application\obj\Debug\net8.0\refint\AutoParking.Application.dll
 C:\Users\Sistem\AutoParking\AutoParking.Application\obj\Debug\net8.0\AutoParking.Application.pdb
 C:\Users\Sistem\AutoParking\AutoParking.Application\obj\Debug\net8.0\ref\AutoParking.Application.dll
+C:\Users\Sistem\AutoParking\AutoParking.Application\obj\Debug\net8.0\AutoParking.Application.sourcelink.json

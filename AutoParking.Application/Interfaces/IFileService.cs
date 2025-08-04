@@ -6,7 +6,7 @@ namespace AutoParking.Application.Interfaces
 {
     public interface IFileService
     {  
-         Task<UserDocument> UploadUserDocumentAsync(string userId, DocumentType type, IFormFile file);
+         Task<FileDocument> UploadFileDocumentAsync(string userId, string type, IFormFile file);
 
 
     }

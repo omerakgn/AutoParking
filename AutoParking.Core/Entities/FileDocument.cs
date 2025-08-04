@@ -5,10 +5,10 @@ namespace AutoParking.Core.Entities
 {
 
     [FirestoreData]
-    public class UserDocument
+    public class FileDocument
     {
         [FirestoreProperty]
-        public DocumentType DocumentType { get; set; }
+        public string DocumentType { get; set; }
 
         [FirestoreProperty]
         public string FileName { get; set; } = string.Empty;

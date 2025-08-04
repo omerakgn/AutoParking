@@ -1,6 +1,8 @@
 using AutoParking.Application.Interfaces;
 using AutoParking.Core.Entities;
 using Microsoft.AspNetCore.Mvc;
+using AutoParking.Application.DTOs;
+using AutoMapper;
 
 namespace AutoParking.API.Controllers
 {
@@ -9,20 +11,22 @@ namespace AutoParking.API.Controllers
     public class WorkersController : ControllerBase
     {
         private readonly IWorkerService _workerService;
+        private readonly IMapper _mapper;
 
-        public WorkersController(IWorkerService workerService)
+        public WorkersController(IWorkerService workerService, IMapper mapper)
         {
             _workerService = workerService;
+            _mapper = mapper;
         }
 
         /// <summary>
         /// Yeni çalışan oluştur
         /// </summary>
         /// <param name="autoParkId">Autopark ID</param>
-        /// <param name="worker">Çalışan bilgileri</param>
+        /// <param name="workerDto">Çalışan bilgileri</param>
         /// <returns>Oluşturulan çalışanın ID'si</returns>
         [HttpPost]
-        public async Task<IActionResult> CreateWorker(string autoParkId, [FromBody] Worker worker)
+        public async Task<IActionResult> CreateWorker(string autoParkId, [FromBody] WorkerDto workerDto)
         {
             try
             {
@@ -31,10 +35,13 @@ namespace AutoParking.API.Controllers
                     return BadRequest("AutoPark ID gereklidir.");
                 }
 
-                if (worker == null)
+                if (workerDto == null)
                 {
                     return BadRequest("Çalışan bilgileri gereklidir.");
                 }
+
+                // AutoMapper ile DTO'yu Entity'ye çevir
+                var worker = _mapper.Map<Worker>(workerDto);
 
                 // Model validation
                 if (string.IsNullOrEmpty(worker.Name))
@@ -52,7 +59,6 @@ namespace AutoParking.API.Controllers
                     return BadRequest("Telefon numarası gereklidir.");
                 }
 
-               
                 // Aynı telefon numarasıyla kayıtlı çalışan var mı kontrol et
                 var existingWorker = await _workerService.GetWorkerByPhoneNumber(autoParkId, worker.PhoneNumber);
                 if (existingWorker != null)
@@ -101,7 +107,9 @@ namespace AutoParking.API.Controllers
                     return NotFound("Çalışan bulunamadı.");
                 }
 
-                return Ok(worker);
+                // AutoMapper ile Entity'yi DTO'ya çevir
+                var workerDto = _mapper.Map<WorkerDto>(worker);
+                return Ok(workerDto);
             }
             catch (Exception ex)
             {
@@ -157,9 +165,12 @@ namespace AutoParking.API.Controllers
                 var totalCount = workers.Count;
                 var pagedWorkers = workers.ToList();
 
+                // AutoMapper ile Entity listesini DTO listesine çevir
+                var workerDtos = _mapper.Map<List<WorkerDto>>(pagedWorkers);
+
                 var response = new
                 {
-                    data = pagedWorkers,
+                    data = workerDtos,
                 };
 
                 return Ok(response);
@@ -175,10 +186,10 @@ namespace AutoParking.API.Controllers
         /// </summary>
         /// <param name="autoParkId">Autopark ID</param>
         /// <param name="workerId">Çalışan ID</param>
-        /// <param name="worker">Güncellenecek çalışan bilgileri</param>
+        /// <param name="workerDto">Güncellenecek çalışan bilgileri</param>
         /// <returns>Güncelleme sonucu</returns>
         [HttpPut("{workerId}")]
-        public async Task<IActionResult> UpdateWorker(string autoParkId, string workerId, [FromBody] Worker worker)
+        public async Task<IActionResult> UpdateWorker(string autoParkId, string workerId, [FromBody] WorkerDto workerDto)
         {
             try
             {
@@ -192,10 +203,13 @@ namespace AutoParking.API.Controllers
                     return BadRequest("Çalışan ID gereklidir.");
                 }
 
-                if (worker == null)
+                if (workerDto == null)
                 {
                     return BadRequest("Çalışan bilgileri gereklidir.");
                 }
+
+                // AutoMapper ile DTO'yu Entity'ye çevir
+                var worker = _mapper.Map<Worker>(workerDto);
 
                 // Model validation
                 if (string.IsNullOrEmpty(worker.Name))

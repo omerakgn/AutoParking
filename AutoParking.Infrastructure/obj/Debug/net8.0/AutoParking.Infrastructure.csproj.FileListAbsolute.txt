@@ -15,3 +15,4 @@ C:\Users\Sistem\AutoParking\AutoParking.Infrastructure\obj\Debug\net8.0\AutoPark
 C:\Users\Sistem\AutoParking\AutoParking.Infrastructure\obj\Debug\net8.0\ref\AutoParking.Infrastructure.dll
 C:\Users\Sistem\AutoParking\AutoParking.Infrastructure\bin\Debug\net8.0\AutoParking.Application.dll
 C:\Users\Sistem\AutoParking\AutoParking.Infrastructure\bin\Debug\net8.0\AutoParking.Application.pdb
+C:\Users\Sistem\AutoParking\AutoParking.Infrastructure\obj\Debug\net8.0\AutoParking.Infrastructure.sourcelink.json

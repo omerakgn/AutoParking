@@ -20,7 +20,7 @@ namespace AutoParking.Core.Entities
         public required string PhoneNumber { get; set; }
 
         [FirestoreProperty]
-        public UserDocument? IdentityDocument { get; set; }
+        public FileDocument? IdentityDocument { get; set; }
 
         [FirestoreProperty]
         public DateTime CreatedAt{ get; set; }

@@ -19,9 +19,9 @@ namespace AutoParking.Core.Entities
 
         [FirestoreProperty]
         public DateTime? OccupiedSince { get; set; }
-        
+
         [FirestoreProperty]
-        public string? OccupiedBy{ get; set; }
+        public string? OccupiedBy { get; set; }
 
         [FirestoreProperty]
         public DateTime? FreedAt { get; set; }
@@ -30,16 +30,17 @@ namespace AutoParking.Core.Entities
         public DateTime? CreatedAt { get; set; }
 
         [FirestoreProperty]
-        public DateTime? UpdateAt{ get; set; }
+        public DateTime? UpdatedAt { get; set; }
 
         [FirestoreProperty]
-        public bool IsCharcingStation{ get; set; }
-
-        [FirestoreProperty]
-        public bool IsDisabledParking{ get; set; }
+        public string SpotType { get; set; }
 
         [FirestoreProperty]
         public int Floor { get; set; }
+
+        [FirestoreProperty]
+        
+        public bool IsActive{ get; set; }
         
      
 

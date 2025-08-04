@@ -16,7 +16,7 @@ namespace AutoParking.Application.Services
             _fileStorageService = fileStorageService;
         }
 
-        public async Task<UserDocument> UploadUserDocumentAsync(string userId, DocumentType type, IFormFile file)
+        public async Task<FileDocument> UploadFileDocumentAsync(string userId, string type, IFormFile file)
         {
         
 
@@ -26,7 +26,7 @@ namespace AutoParking.Application.Services
             await using var stream = file.OpenReadStream();
             var downloadUrl = await _fileStorageService.UploadFileAsync(stream, storagePath, file.ContentType);
 
-            var document = new UserDocument
+            var document = new FileDocument
             {
                 DocumentType = type,
                 FileName = uniqueFileName,

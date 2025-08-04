@@ -33,22 +33,58 @@ namespace AutoParking.Core.Entities
         public int AvailableSpots { get; set; }
 
         [FirestoreProperty]
+        public int? TotalBicycleSpots{ get; set; }
+        
+        [FirestoreProperty]
+        public int? AvailableBicycleSpots{ get; set; }
+        
+        [FirestoreProperty]
+        public int? TotalMotorcycleSpots{ get; set; }
+
+        [FirestoreProperty]
+        public int? AvailableMotorcycleSpots{ get; set; }
+
+        [FirestoreProperty]
+        public int? TotalTruckSpots{ get; set; }
+
+        [FirestoreProperty]
+        public int? AvailableTruckSpots{ get; set; }
+
+        [FirestoreProperty]
+        public int? TotalCarSpots{ get; set; }
+        
+        [FirestoreProperty]
+        public int? AvailableCarSpots{ get; set; }
+
+        [FirestoreProperty]
+        public int? TotalElectricCarSpots{ get; set; }
+
+        [FirestoreProperty]
+        public int? AvailableElectricCarSpots{ get; set; }
+
+        [FirestoreProperty]
+        public int? TotalDisabledCarSpots{ get; set; }
+
+        [FirestoreProperty]
+        public int? AvailableDisabledCarSpots{ get; set; }
+
+        [FirestoreProperty]
         public bool IsActive { get; set; }
 
         [FirestoreProperty]
         public string? OwnerId { get; set; }
-        
-        [FirestoreProperty] 
-        public string? WorkerId { get; set; }
  
         [FirestoreProperty] 
-        public DateTime? CreatedAt { get; set; }
+        public DateTime CreatedAt { get; set; }
+
+        [FirestoreProperty]
+        public DateTime? UpdatedAt{ get; set; }
         
         [FirestoreProperty] 
         public bool HasChargingStation { get; set; }
 
         [FirestoreProperty] 
-        public bool HasBicycleParking { get; set; }
+        public bool HasBicycleSlot { get; set; }
 
         [FirestoreProperty] 
         public bool HasCarWash { get; set; }
@@ -57,7 +93,7 @@ namespace AutoParking.Core.Entities
         public bool HasSecurity { get; set; }
 
         [FirestoreProperty] 
-        public bool HasDisabledParking { get; set; }
+        public bool HasDisabledSlot { get; set; }
 
         [FirestoreProperty] 
         public bool HasMotorcycleSlot { get; set; }
@@ -65,6 +101,12 @@ namespace AutoParking.Core.Entities
         [FirestoreProperty]
         public bool HasToilet { get; set; }
 
+        [FirestoreProperty]
+        public bool HasTruckSlot{ get; set; }
+
+        [FirestoreProperty]
+        public bool HasMosque{ get; set; }
+        
         [FirestoreProperty] 
         public bool IsFree { get; set; }
         

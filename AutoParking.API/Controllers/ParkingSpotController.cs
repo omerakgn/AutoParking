@@ -1,29 +1,32 @@
 using Microsoft.AspNetCore.Mvc;
 using AutoParking.Core.Entities;
 using AutoParking.Application.Interfaces;
-using Microsoft.AspNetCore.Authorization;
+using AutoParking.Application.DTOs;
+using AutoMapper;
 
 namespace AutoParking.API.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
-
     public class ParkingSpotController : ControllerBase
     {
-
         private readonly IParkSpotService _parkSpotService;
+        private readonly IMapper _mapper;
 
-        public ParkingSpotController(IParkSpotService parkSpotService)
+        public ParkingSpotController(IParkSpotService parkSpotService, IMapper mapper)
         {
             _parkSpotService = parkSpotService;
+            _mapper = mapper;
         }
 
-
         [HttpPost("{id}/parking-spots/bulk")]
-        public async Task<ActionResult> CreateBulkParkingSpots(string id, [FromBody] List<ParkingSpot> spots)
+        public async Task<ActionResult> CreateBulkParkingSpots(string id, [FromBody] List<ParkingSpotDto> spotDtos)
         {
             try
             {
+                // AutoMapper ile DTO listesini Entity listesine çevir
+                var spots = _mapper.Map<List<ParkingSpot>>(spotDtos);
+                
                 await _parkSpotService.CreateBulkParkingSpotsAsync(id, spots);
                 return Ok("Toplu park yeri başarıyla eklendi.");
             }
@@ -34,10 +37,13 @@ namespace AutoParking.API.Controllers
         }
     
         [HttpPost("{id}/parking-spot/add")]
-        public async Task<ActionResult<string>> CreateParkingSpot(string id, [FromBody] ParkingSpot spot)
+        public async Task<ActionResult<string>> CreateParkingSpot(string id, [FromBody] ParkingSpotDto spotDto)
         {
             try
             {
+                // AutoMapper ile DTO'yu Entity'ye çevir
+                var spot = _mapper.Map<ParkingSpot>(spotDto);
+                
                 var spotId = await _parkSpotService.CreateParkingSpotAsync(id, spot);
                 return CreatedAtAction(nameof(CreateParkingSpot), new { id = spotId }, spotId);
             }
@@ -46,8 +52,5 @@ namespace AutoParking.API.Controllers
                 return BadRequest($"ParkingSpot eklenemedi: {ex.Message}");
             }
         }
-        
-
     }
-        
-    }
+}

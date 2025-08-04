@@ -54,11 +54,11 @@ namespace AutoParking.Application.Services
                 };
                 if (request.IdentityDocument != null)
                 {
-                    user.IdentityDocument = await this._fileService.UploadUserDocumentAsync(user.Id, DocumentType.IdentityDocument, request.IdentityDocument);
+                    user.IdentityDocument = await this._fileService.UploadFileDocumentAsync(user.Id, "IdentityDocument", request.IdentityDocument);
                 }
                 if (request.CommercialLicense != null)
                 {
-                    user.CommercialLicense = await this._fileService.UploadUserDocumentAsync(user.Id, DocumentType.CommercialLicense, request.CommercialLicense);
+                    user.CommercialLicense = await this._fileService.UploadFileDocumentAsync(user.Id, "CommercialLicense", request.CommercialLicense);
                 }
 
 
@@ -120,11 +120,11 @@ namespace AutoParking.Application.Services
 
             if (request.IdentityDocument != null)
             {
-                user.IdentityDocument = await this._fileService.UploadUserDocumentAsync(user.Id, DocumentType.IdentityDocument, request.IdentityDocument);
+                user.IdentityDocument = await this._fileService.UploadFileDocumentAsync(user.Id,  "IdentityDocument", request.IdentityDocument);
             }
             if (request.CommercialLicense != null)
             {
-                user.CommercialLicense = await this._fileService.UploadUserDocumentAsync(user.Id, DocumentType.CommercialLicense, request.CommercialLicense);
+                user.CommercialLicense = await this._fileService.UploadFileDocumentAsync(user.Id, "CommercialLicense", request.CommercialLicense);
             }
             await _firebaseService.UpdateDocument(CollectionName, userId, user);
 

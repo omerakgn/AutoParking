@@ -32,14 +32,14 @@ namespace AutoParking.Core.Entities
         public Boolean? IsConfirmed { get; set; }
 
         [FirestoreProperty]
-        public UserDocument? IdentityDocument { get; set; }
+        public FileDocument? IdentityDocument { get; set; }
 
         [FirestoreProperty]
-        public UserDocument? CommercialLicense { get; set; }
+        public FileDocument? CommercialLicense { get; set; }
 
 
         [FirestoreProperty]
-        public ApprovalStatus Status { get; set; } = ApprovalStatus.UnderReview;
+        public string Status { get; set; } 
 
         [FirestoreProperty]
         public DateTime? ApprovedAt { get; set; }

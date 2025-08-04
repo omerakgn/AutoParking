@@ -11,6 +11,8 @@ namespace AutoParking.Core.Entities
         [FirestoreProperty]
         public required AutoParkInfo Info { get; set; }
 
+        public List<ParkingLotImageData> Images { get; set; } = new();
+
         public List<Pricing> Pricing { get; set; } = new();
 
         public List<ParkingSpot> ParkingSpots { get; set; } = new();

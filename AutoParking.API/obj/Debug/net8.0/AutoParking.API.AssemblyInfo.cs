@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("AutoParking.API")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+0773512c5b5f2c61dd8d51e53d0c93c5b3ebd764")]
 [assembly: System.Reflection.AssemblyProductAttribute("AutoParking.API")]
 [assembly: System.Reflection.AssemblyTitleAttribute("AutoParking.API")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

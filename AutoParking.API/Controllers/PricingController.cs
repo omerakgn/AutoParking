@@ -1,36 +1,32 @@
 using AutoParking.Application.Interfaces;
+using AutoParking.Application.DTOs;
 using AutoParking.Core.Entities;
 using Microsoft.AspNetCore.Mvc;
+using AutoMapper;
 
 namespace AutoParking.API.Controllers
 {
-
-
     [ApiController]
     [Route("api/v1/autoparks/{autoParkId}/[Controller]")]
     public class PricingController : ControllerBase
     {
         private readonly IPricingService _pricingService;
+        private readonly IMapper _mapper;
 
-        public PricingController(IPricingService pricingService)
+        public PricingController(IPricingService pricingService, IMapper mapper)
         {
             _pricingService = pricingService;
+            _mapper = mapper;
         }
 
         [HttpPost]
-        public async Task<IActionResult> Create(string autoParkId, [FromBody] PricingCreateRequest request)
+        public async Task<IActionResult> Create(string autoParkId, [FromBody] PricingDto pricingDto)
         {
             if (!ModelState.IsValid)
                 return BadRequest(ModelState);
 
-
-            var pricing = new Pricing
-            {
-                FromHour = request.FromHour,
-                ToHour = request.ToHour,
-                Price = request.Price
-            };
-
+            // AutoMapper ile DTO'yu Entity'ye çevir
+            var pricing = _mapper.Map<Pricing>(pricingDto);
 
             var id = await _pricingService.CreatePricing(autoParkId, pricing);
 
@@ -41,7 +37,15 @@ namespace AutoParking.API.Controllers
         public async Task<IActionResult> GetById(string autoParkId)
         {
             var pricing = await _pricingService.GetPricingById(autoParkId);
-            return Ok(pricing);
+            
+            if (pricing == null)
+            {
+                return NotFound("Fiyatlandırma bulunamadı.");
+            }
+
+            // AutoMapper ile Entity'yi DTO'ya çevir
+            var pricingDto = _mapper.Map<PricingDto>(pricing);
+            return Ok(pricingDto);
         }
 
         [HttpDelete]
@@ -63,8 +67,6 @@ namespace AutoParking.API.Controllers
             {
                 return StatusCode(500, $"Fiyatlandırma silinirken hata oluştu: {ex.Message}");
             }
-
-
         }
     }
 }

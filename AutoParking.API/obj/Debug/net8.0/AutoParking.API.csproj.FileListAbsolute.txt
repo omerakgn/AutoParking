@@ -261,3 +261,4 @@ C:\Users\Sistem\AutoParking\AutoParking.API\obj\Debug\net8.0\refint\AutoParking.
 C:\Users\Sistem\AutoParking\AutoParking.API\obj\Debug\net8.0\AutoParking.API.pdb
 C:\Users\Sistem\AutoParking\AutoParking.API\obj\Debug\net8.0\AutoParking.API.genruntimeconfig.cache
 C:\Users\Sistem\AutoParking\AutoParking.API\obj\Debug\net8.0\ref\AutoParking.API.dll
+C:\Users\Sistem\AutoParking\AutoParking.API\obj\Debug\net8.0\AutoParking.API.sourcelink.json

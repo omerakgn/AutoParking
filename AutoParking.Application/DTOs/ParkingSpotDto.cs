@@ -4,16 +4,18 @@ namespace AutoParking.Application.DTOs
 {
     public class ParkingSpotDto
     {
-    [JsonPropertyName("spotNumber")]
-    public string SpotNumber { get; set; }
-    
-    [JsonPropertyName("isOccupied")]
-    public bool IsOccupied { get; set; }
-    
-    [JsonPropertyName("isCharcingStation")]
-    public bool IsCharcingStation { get; set; }
-    
-    [JsonPropertyName("isDisabledParking")]
-    public bool IsDisabledParking { get; set; }
+        [JsonPropertyName("spotNumber")]
+        public string SpotNumber { get; set; }
+
+        [JsonPropertyName("floor")]
+        public int Floor { get; set; }
+
+        [JsonPropertyName("spotType")]
+        public string SpotType { get; set; }
+
+        [JsonPropertyName("isActive")]
+        
+        public bool IsActive{ get; set; }
+
     }
 }

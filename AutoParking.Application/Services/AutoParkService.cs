@@ -19,7 +19,7 @@ namespace AutoParking.Application.Services
         private readonly string vehicleCollection;
         private readonly string pricingSubCollection;
         private readonly string workersSubCollection;
-
+        private readonly string imagesSubCollection;
 
         public AutoParkService(IFirebaseService firebaseService, IConfiguration configuration, IAuthenticatedUserService authUserService, IFileStorageService fileStorageService)
         {
@@ -34,6 +34,7 @@ namespace AutoParking.Application.Services
 
             pricingSubCollection = _configuration["FbCollectionNames:PricingCollection"] ?? "";
             workersSubCollection = _configuration["FbCollectionNames:WorkerCollection"] ?? "";
+            imagesSubCollection = _configuration["FbCollectionNames:ImagesCollection"] ?? "images";
             _fileStorageService = fileStorageService;
         }
 
@@ -125,169 +126,190 @@ namespace AutoParking.Application.Services
             }
         }
 
-        // YENİ METOD: Complete AutoPark oluşturma
-        public async Task<string> CreateCompleteAutoParkWithToken(
-            AutoPark autoPark,
-            List<Pricing> pricingList,
-            List<Worker> workers,
-            List<ParkingSpot> parkingSpots,
-            List<IFormFile> workerDocuments,
-            string token)
+        // AutoParkService.cs - Çoklu fotoğraf desteği eklendi
+
+    public async Task<string> CreateCompleteAutoParkWithToken(
+        AutoPark autoPark,
+        List<Pricing> pricingList,
+        List<Worker> workers,
+        List<ParkingSpot> parkingSpots,
+        List<IFormFile> workerDocuments,
+        List<IFormFile> parkingLotImages, // ✅ DEĞİŞİKLİK: Artık List<IFormFile>
+        string token)
+    {
+        try
         {
-            try
+            // Token'dan UID al
+            var uid = await _authUserService.GetUidFromToken(token);
+            
+            // 1. Ana AutoPark dökümanını oluştur
+            autoPark.Id = Guid.NewGuid().ToString();
+            autoPark.Info.OwnerId = uid;
+            autoPark.Info.CreatedAt = DateTime.UtcNow;
+            
+            var autoParkId = await _firebaseService.AddDocumentWithDocId(
+                autoparkCollection, 
+                autoPark.Id, 
+                autoPark);
+
+             if (parkingLotImages != null && parkingLotImages.Count > 0)
             {
-                // Token'dan UID al
-                var uid = await _authUserService.GetUidFromToken(token);
+                Console.WriteLine($"Otopark fotoğrafları yükleniyor: {parkingLotImages.Count} adet");
                 
-                // 1. Ana AutoPark dökümanını oluştur
-                autoPark.Id = Guid.NewGuid().ToString();
-                autoPark.Info.OwnerId = uid;
-                autoPark.Info.CreatedAt = DateTime.UtcNow;
-
-                var autoParkId = await _firebaseService.AddDocumentWithDocId(
-                    autoparkCollection, 
-                    autoPark.Id, 
-                    autoPark);
-
-                // 2. Pricing subcollection'ını oluştur
-                foreach (var pricing in pricingList)
+                for (int i = 0; i < parkingLotImages.Count; i++)
                 {
-                    pricing.Id = Guid.NewGuid().ToString();
-                    pricing.CreatedAt = DateTime.UtcNow;
-
-                    await _firebaseService.AddDocumentToSubCollectionWithId(
-                        autoparkCollection,
-                        autoParkId,
-                        pricingSubCollection,
-                        pricing.Id,
-                        pricing);
-                }
-
-                // 3. Workers subcollection'ını oluştur (dosya yükleme ile)
-                for (int i = 0; i < workers.Count; i++)
-                {
-                    var worker = workers[i];
-                    worker.Id = Guid.NewGuid().ToString();
-                    worker.CreatedAt = DateTime.UtcNow;
-
-                    // Worker dosyası varsa yükle
-                    if (i < workerDocuments.Count && workerDocuments[i] != null)
+                    var imageFile = parkingLotImages[i];
+                    
+                    if (imageFile != null && imageFile.Length > 0)
                     {
-                        var document = workerDocuments[i];
-                        var userDocument = await UploadWorkerDocumentAsync(document, autoParkId, worker.Id);
-                        worker.IdentityDocument = userDocument;
+                        try
+                        {
+                            Console.WriteLine($"Fotoğraf {i + 1} yükleniyor: {imageFile.FileName}");
+                            
+                            var imageDocument = await UploadParkingLotImageAsync(imageFile, autoParkId, i);
+                            
+                            var imageId = Guid.NewGuid().ToString();
+                            var imageData = new ParkingLotImageData
+                            {
+                                Id = imageId,
+                                // ✅ FileDocument base properties
+                                DocumentType = "ParkingLotImage",
+                                FileName = imageDocument.FileName,
+                                OriginalFileName = imageDocument.OriginalFileName,
+                                DownloadUrl = imageDocument.DownloadUrl,
+                                ContentType = imageDocument.ContentType,
+                                FileSize = imageDocument.FileSize,
+                                FirebaseStoragePath = imageDocument.FirebaseStoragePath,
+                                // ✅ ParkingLotImageData specific properties
+                                IsMain = i == 0,
+                                Order = i + 1,
+                                CreatedAt = DateTime.UtcNow
+                            };
+
+                            // ✅ Configuration'dan subcollection adını kullan
+                            await _firebaseService.AddDocumentToSubCollectionWithId(
+                                autoparkCollection,
+                                autoParkId,
+                                imagesSubCollection, // Configuration'dan geliyor
+                                imageId,
+                                imageData);
+                            
+                            Console.WriteLine($"Fotoğraf {i + 1} başarıyla kaydedildi: {imageDocument.DownloadUrl}");
+                        }
+                        catch (Exception ex)
+                        {
+                            Console.WriteLine($"Fotoğraf {i + 1} yükleme hatası: {ex.Message}");
+                        }
                     }
-
-                    await _firebaseService.AddDocumentToSubCollectionWithId(
-                        autoparkCollection,
-                        autoParkId,
-                        workersSubCollection,
-                        worker.Id,
-                        worker);
                 }
-
-                // 4. ParkingSpots subcollection'ını oluştur
-                foreach (var spot in parkingSpots)
-                {
-                    spot.Id = Guid.NewGuid().ToString();
-                    spot.CreatedAt = DateTime.UtcNow;
-                    spot.IsOccupied = false; // Varsayılan olarak boş
-
-                    await _firebaseService.AddDocumentToSubCollectionWithId(
-                        autoparkCollection,
-                        autoParkId,
-                        parkingSpotsCollection,
-                        spot.Id,
-                        spot);
-                }
-
-                return autoParkId;
             }
-            catch (Exception ex)
+            else
             {
-                throw new Exception($"Complete AutoPark oluşturulurken hata: {ex.Message}", ex);
+                Console.WriteLine("Otopark fotoğrafı yok");
             }
-        }
 
-        // Alternatif: Token olmadan (test için)
-        public async Task<string> CreateCompleteAutoPark(
-            AutoPark autoPark,
-            List<Pricing> pricingList,
-            List<Worker> workers,
-            List<ParkingSpot> parkingSpots,
-            List<IFormFile> workerDocuments)
+            // 3. Pricing subcollection'ını oluştur (aynı)
+            foreach (var pricing in pricingList)
+            {
+                pricing.Id = Guid.NewGuid().ToString();
+                pricing.CreatedAt = DateTime.UtcNow;
+
+                await _firebaseService.AddDocumentToSubCollectionWithId(
+                    autoparkCollection,
+                    autoParkId,
+                    pricingSubCollection,
+                    pricing.Id,
+                    pricing);
+            }
+
+            // 4. Workers subcollection'ını oluştur (aynı)
+            for (int i = 0; i < workers.Count; i++)
+            {
+                var worker = workers[i];
+                worker.Id = Guid.NewGuid().ToString();
+                worker.CreatedAt = DateTime.UtcNow;
+
+                // Worker dosyası varsa yükle
+                if (i < workerDocuments.Count && workerDocuments[i] != null)
+                {
+                    var document = workerDocuments[i];
+                    var FileDocument = await UploadWorkerDocumentAsync(document, autoParkId, worker.Id);
+                    worker.IdentityDocument = FileDocument;
+                }
+
+                await _firebaseService.AddDocumentToSubCollectionWithId(
+                    autoparkCollection,
+                    autoParkId,
+                    workersSubCollection,
+                    worker.Id,
+                    worker);
+            }
+
+            // 5. ParkingSpots subcollection'ını oluştur (aynı)
+            foreach (var spot in parkingSpots)
+            {
+                spot.Id = Guid.NewGuid().ToString();
+                spot.CreatedAt = DateTime.UtcNow;
+                spot.IsOccupied = false;
+
+                await _firebaseService.AddDocumentToSubCollectionWithId(
+                    autoparkCollection,
+                    autoParkId,
+                    parkingSpotsCollection,
+                    spot.Id,
+                    spot);
+            }
+
+            return autoParkId;
+        }
+        catch (Exception ex)
         {
-            try
-            {
-                // 1. Ana AutoPark dökümanını oluştur
-                autoPark.Id = Guid.NewGuid().ToString();
-                autoPark.Info.CreatedAt = DateTime.UtcNow;
-
-                var autoParkId = await _firebaseService.AddDocumentWithDocId(
-                    autoparkCollection, 
-                    autoPark.Id, 
-                    autoPark);
-
-                // 2. Pricing subcollection'ını oluştur
-                foreach (var pricing in pricingList)
-                {
-                    pricing.Id = Guid.NewGuid().ToString();
-                    pricing.CreatedAt = DateTime.UtcNow;
-
-                    await _firebaseService.AddDocumentToSubCollectionWithId(
-                        autoparkCollection,
-                        autoParkId,
-                        pricingSubCollection,
-                        pricing.Id,
-                        pricing);
-                }
-
-                // 3. Workers subcollection'ını oluştur
-                for (int i = 0; i < workers.Count; i++)
-                {
-                    var worker = workers[i];
-                    worker.Id = Guid.NewGuid().ToString();
-                    worker.CreatedAt = DateTime.UtcNow;
-
-                    if (i < workerDocuments.Count && workerDocuments[i] != null)
-                    {
-                        var document = workerDocuments[i];
-                        var fileInfo = await UploadWorkerDocumentAsync(document, autoParkId, worker.Id);
-                        worker.IdentityDocument = fileInfo;
-                    }
-
-                    await _firebaseService.AddDocumentToSubCollectionWithId(
-                        autoparkCollection,
-                        autoParkId,
-                        workersSubCollection,
-                        worker.Id,
-                        worker);
-                }
-
-                // 4. ParkingSpots subcollection'ını oluştur
-                foreach (var spot in parkingSpots)
-                {
-                    spot.Id = Guid.NewGuid().ToString();
-                    spot.CreatedAt = DateTime.UtcNow;
-                    spot.IsOccupied = false;
-
-                    await _firebaseService.AddDocumentToSubCollectionWithId(
-                        autoparkCollection,
-                        autoParkId,
-                        parkingSpotsCollection,
-                        spot.Id,
-                        spot);
-                }
-
-                return autoParkId;
-            }
-            catch (Exception ex)
-            {
-                throw new Exception($"Complete AutoPark oluşturulurken hata: {ex.Message}", ex);
-            }
+            throw new Exception($"Complete AutoPark oluşturulurken hata: {ex.Message}", ex);
         }
+    }
 
-        public async Task<UserDocument> UploadWorkerDocumentAsync(IFormFile file, string autoParkId, string workerId)
+    // ✅ YENİ: Çoklu fotoğraf için güncellenmiş upload metodu
+    private async Task<FileDocument> UploadParkingLotImageAsync(IFormFile image, string autoParkId, int imageIndex)
+    {
+        try
+        {
+            if (image == null || image.Length == 0)
+            {
+                throw new ArgumentException("Geçersiz dosya");
+            }
+
+            // Her fotoğraf için unique dosya adı
+            var uniqueFileName = $"{Guid.NewGuid()}_{image.FileName}";
+            var storagePath = $"autoparks/{autoParkId}/images/{imageIndex}_{uniqueFileName}";
+
+            Console.WriteLine($"Fotoğraf yükleniyor: {storagePath}");
+
+            await using var stream = image.OpenReadStream();
+            var downloadUrl = await _fileStorageService.UploadFileAsync(stream, storagePath, image.ContentType);
+
+            Console.WriteLine($"Fotoğraf başarıyla yüklendi: {downloadUrl}");
+
+            var document = new FileDocument
+            {
+                DocumentType = "ParkingLotImage",
+                FileName = uniqueFileName,
+                OriginalFileName = image.FileName,
+                FirebaseStoragePath = storagePath,
+                DownloadUrl = downloadUrl,
+                ContentType = image.ContentType,
+                FileSize = image.Length,
+            };
+
+            return document;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"UploadParkingLotImageAsync hatası: {ex.Message}");
+            throw new Exception($"Otopark fotoğrafı yüklenirken hata: {ex.Message}", ex);
+        }
+    }
+
+        public async Task<FileDocument> UploadWorkerDocumentAsync(IFormFile file, string autoParkId, string workerId)
         {
             try
             {
@@ -299,9 +321,9 @@ namespace AutoParking.Application.Services
                 // FirebaseStorageService kullanarak dosyayı yükle
                 var downloadUrl = await _fileStorageService.UploadFileAsync(stream, storagePath, file.ContentType);
 
-                return new UserDocument
+                return new FileDocument
                 {
-                    DocumentType = DocumentType.IdentityDocument, // Identity document type (enum kullanılıyor)
+                    DocumentType = "IdentityDocument", // Identity document type (enum kullanılıyor)
                     FileName = fileName,
                     OriginalFileName = file.FileName,
                     FirebaseStoragePath = storagePath,
