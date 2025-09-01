@@ -17,14 +17,18 @@ using FirebaseAdmin;
 
 
 var builder = WebApplication.CreateBuilder(args);
+
+var BaseUrl = builder.Configuration["Urls:BaseUrl"];
+
 builder.Services.AddCors(options =>
 {
     options.AddDefaultPolicy(policy =>
     {
-        policy.WithOrigins("http://localhost:4200", "https://localhost:4200")
-              .AllowAnyHeader()
-              .AllowAnyMethod()
-        .AllowCredentials();
+        var FrontendUrl = builder.Configuration["Urls:FrontendUrl"];
+        policy.WithOrigins("http://localhost:4200")
+            .AllowAnyHeader()
+            .AllowAnyMethod()
+            .AllowCredentials();
            
     });
 });
@@ -106,7 +110,10 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     });
 var app = builder.Build();
 
-app.UseHttpsRedirection();
+if (!app.Environment.IsDevelopment())
+{
+    app.UseHttpsRedirection();
+}
 app.UseCors();
 app.UseAuthentication();
 
