@@ -34,9 +34,9 @@ namespace AutoParking.API.Controllers
         }
 
         [HttpGet]
-        public async Task<IActionResult> GetById(string autoParkId)
+        public async Task<IActionResult> GetById(string autoParkId,string pricingId)
         {
-            var pricing = await _pricingService.GetPricingById(autoParkId);
+            var pricing = await _pricingService.GetPricingById(autoParkId,pricingId);
             
             if (pricing == null)
             {
@@ -56,7 +56,7 @@ namespace AutoParking.API.Controllers
                 if (string.IsNullOrEmpty(autoParkId))
                     return BadRequest("AutoPark ID gereklidir.");
 
-                var result = await _pricingService.DeletePricing(autoParkId);
+                var result = await _pricingService.DeleteAllPricing(autoParkId);
 
                 if (result)
                     return Ok(new { message = "Fiyatlandırma başarıyla silindi." });

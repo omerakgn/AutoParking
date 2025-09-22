@@ -9,6 +9,8 @@ namespace AutoParking.Application.Interfaces
         Task<List<Worker>> GetAllWorkers(string autoParkId);
         Task<bool> UpdateWorker(string autoParkId, string workerId, Worker worker);
         Task<bool> DeleteWorker(string autoParkId, string workerId);
+        Task<List<Worker>> CreateBulkWorkers(string autoParkId, List<Worker> workers);
+        Task<bool> DeleteAllWorkers(string autoParkId);
         
         // Ek yardımcı metodlar
         Task<List<Worker>> GetWorkersByName(string autoParkId, string name);

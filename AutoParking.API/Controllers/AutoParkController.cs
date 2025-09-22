@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Authorization;
 using AutoParking.Application.DTOs;
 using System.Text.Json;
 using AutoMapper;
+using System.ComponentModel.DataAnnotations;
 
 namespace AutoParking.API.Controllers
 {
@@ -14,13 +15,20 @@ namespace AutoParking.API.Controllers
     public class AutoParkController : ControllerBase
     {
         private readonly IAutoParkService _autoParkService;
+        private readonly ICompleteAutoParkService _completeAutoParkService;
         private readonly IMapper _mapper;
 
-        public AutoParkController(IAutoParkService autoParkService, IMapper mapper)
+        public AutoParkController(
+            IAutoParkService autoParkService, 
+            ICompleteAutoParkService completeAutoParkService,
+            IMapper mapper)
         {
             _autoParkService = autoParkService;
+            _completeAutoParkService = completeAutoParkService;
             _mapper = mapper;
         }
+
+        #region Basic AutoPark Operations
 
         [HttpGet("[action]")]
         public async Task<IActionResult> GetAll()
@@ -32,7 +40,7 @@ namespace AutoParking.API.Controllers
             }
             catch (Exception ex)
             {
-                return StatusCode(500, ex.Message);
+                return StatusCode(500, new { Success = false, Message = ex.Message });
             }
         }
 
@@ -41,14 +49,15 @@ namespace AutoParking.API.Controllers
         {
             try
             {
-                var autoPark = await _autoParkService.GetAutoPark(id);
+                var autoPark = await _autoParkService.GetAutoParkByIdAsync(id);
                 if (autoPark == null)
-                    return NotFound("AutoPark not found");
-                return Ok(autoPark);
+                    return NotFound(new { Success = false, Message = "AutoPark bulunamadı" });
+                
+                return Ok(new { Success = true, Data = autoPark });
             }
             catch (Exception ex)
             {
-                return StatusCode(500, ex.Message);
+                return StatusCode(500, new { Success = false, Message = ex.Message });
             }
         }
 
@@ -57,32 +66,79 @@ namespace AutoParking.API.Controllers
         {
             try
             {
+                if (string.IsNullOrEmpty(Authorization))
+                    return Unauthorized(new { Success = false, Message = "Authorization header gerekli" });
+
                 autoPark.Id = null;
                 string token = Authorization.Replace("Bearer ", "");
                 var id = await _autoParkService.CreateAutoParkWithToken(autoPark, token);
-                return Ok(new { Id = id, Message = "AutoPark created successfully" });
+                
+                return Ok(new { 
+                    Success = true, 
+                    Data = new { Id = id }, 
+                    Message = "AutoPark başarıyla oluşturuldu" 
+                });
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return Unauthorized(new { Success = false, Message = ex.Message });
             }
             catch (Exception ex)
             {
-                return StatusCode(500, ex.Message);
+                return StatusCode(500, new { Success = false, Message = ex.Message });
             }
         }
 
         [HttpPut("[action]/{id}")]
-        public async Task<IActionResult> Update(string id, [FromBody] AutoPark autoPark)
+        public async Task<IActionResult> Update(string id, [FromBody] AutoPark autoPark, [FromHeader] string Authorization)
         {
             try
             {
+                if (string.IsNullOrEmpty(Authorization))
+                    return Unauthorized(new { Success = false, Message = "Authorization header gerekli" });
+
                 await _autoParkService.UpdateAutoPark(id, autoPark);
-                return Ok(new { Message = "AutoPark updated successfully" });
+                return Ok(new { Success = true, Message = "AutoPark başarıyla güncellendi" });
             }
             catch (KeyNotFoundException)
             {
-                return NotFound("AutoPark not found");
+                return NotFound(new { Success = false, Message = "AutoPark bulunamadı" });
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return Unauthorized(new { Success = false, Message = ex.Message });
             }
             catch (Exception ex)
             {
-                return StatusCode(500, ex.Message);
+                return StatusCode(500, new { Success = false, Message = ex.Message });
+            }
+        }
+
+        [HttpDelete("[action]/{id}")]
+        public async Task<IActionResult> Delete(string id, [FromHeader] string Authorization)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(Authorization))
+                    return Unauthorized(new { Success = false, Message = "Authorization header gerekli" });
+
+                var deleted = await _autoParkService.DeleteAutoPark(id);
+                if (!deleted)
+                    return NotFound(new { Success = false, Message = "AutoPark bulunamadı" });
+
+                return Ok(new { Success = true, Message = "AutoPark başarıyla silindi" });
+            }
+            catch (KeyNotFoundException)
+            {
+                return NotFound(new { Success = false, Message = "AutoPark bulunamadı" });
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return Unauthorized(new { Success = false, Message = ex.Message });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { Success = false, Message = ex.Message });
             }
         }
 
@@ -92,162 +148,225 @@ namespace AutoParking.API.Controllers
             try
             {
                 if (string.IsNullOrEmpty(Authorization))
-                    return Unauthorized("Authorization header gerekli");
+                    return Unauthorized(new { Success = false, Message = "Authorization header gerekli" });
 
                 string token = Authorization.Replace("Bearer ", "");
                 var parkingLots = await _autoParkService.GetParkingLotsByTokenAsync(token);
 
                 if (!parkingLots.Any())
-                    return NotFound("Size ait otopark bulunamadı");
+                    return NotFound(new { Success = false, Message = "Size ait otopark bulunamadı" });
 
-                return Ok(parkingLots);
+                return Ok(new { Success = true, Data = parkingLots });
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return Unauthorized(new { Success = false, Message = ex.Message });
             }
             catch (Exception ex)
             {
-                return StatusCode(500, $"Sunucu hatası: {ex.Message}");
+                return StatusCode(500, new { Success = false, Message = $"Sunucu hatası: {ex.Message}" });
             }
         }
 
-    [HttpPost("create-complete")]
-    public async Task<IActionResult> CreateCompleteAutoPark()
-    {
-        try
+        #endregion
+
+        #region Complete AutoPark Operations (CompleteAutoParkService)
+
+        [HttpPost("create-complete")]
+        public async Task<IActionResult> CreateCompleteAutoPark()
         {
-            // 1. Token kontrolü
-            var authHeader = Request.Headers["Authorization"].FirstOrDefault();
-            if (string.IsNullOrEmpty(authHeader) || !authHeader.StartsWith("Bearer "))
-            {
-                return Unauthorized(new { Success = false, Message = "Authorization header eksik veya hatalı." });
-            }
-            var token = authHeader.Replace("Bearer ", "");
-
-            // 2. Form kontrolü
-            if (Request.Form == null)
-            {
-                return BadRequest(new { Success = false, Message = "Form verisi bulunamadı." });
-            }
-
-            // 3. AutoPark bilgilerini al
-            if (!Request.Form.ContainsKey("autoPark"))
-            {
-                return BadRequest(new { Success = false, Message = "autoPark alanı FormData'da bulunamadı." });
-            }
-
-            var autoParkJson = Request.Form["autoPark"].ToString();
-            if (string.IsNullOrEmpty(autoParkJson))
-            {
-                return BadRequest(new { Success = false, Message = "autoPark verisi boş." });
-            }
-
-            AutoParkRequestDto autoParkData;
             try
             {
-                autoParkData = JsonSerializer.Deserialize<AutoParkRequestDto>(autoParkJson);
-            }
-            catch (JsonException ex)
-            {
-                return BadRequest(new { Success = false, Message = $"AutoPark JSON parse hatası: {ex.Message}" });
-            }
-
-            if (autoParkData?.Info == null)
-            {
-                return BadRequest(new { Success = false, Message = "AutoPark Info verisi null." });
-            }
-
-            // 4. ✅ WORKER PATTERN İLE TAMAMEN AYNI: Numaralı fotoğraf key'leri
-            var parkingLotImages = new List<IFormFile>();
-            int imageIndex = 0;
-            
-            while (true)
-            {
-                var imageKey = $"parkingLotImage_{imageIndex}";
-                if (Request.Form.Files.Any(f => f.Name == imageKey))
+                var result = await _completeAutoParkService.CreateCompleteAsync(Request);
+                Console.WriteLine("CONTROLLER DENEMESİ");
+                return Ok(new
                 {
-                    var imageFile = Request.Form.Files[imageKey];
-                    parkingLotImages.Add(imageFile);
-                    Console.WriteLine($"✅ ParkingLot Image alındı: {imageKey} -> {imageFile.FileName} ({imageFile.Length} bytes)");
-                    imageIndex++;
-                }
-                else
-                {
-                    break;
-                }
+                    Success = true,
+                    Message = "Otopark başarıyla oluşturuldu",
+                    Data = new { Id = result }
+                });
             }
-            
-            Console.WriteLine($"✅ Toplam ParkingLot Images: {parkingLotImages.Count} dosya");
-
-            // 5. Pricing bilgilerini al
-            var pricingJson = Request.Form.ContainsKey("pricing") ? Request.Form["pricing"].ToString() : "[]";
-            var pricingData = JsonSerializer.Deserialize<List<PricingDto>>(pricingJson) ?? new List<PricingDto>();
-
-            // 6. Workers bilgilerini al (mevcut worker pattern - aynı)
-            var workersJson = Request.Form.ContainsKey("workers") ? Request.Form["workers"].ToString() : "[]";
-            var workersInfo = JsonSerializer.Deserialize<List<WorkerDto>>(workersJson) ?? new List<WorkerDto>();
-
-            // Worker dosyalarını topla (mevcut pattern - aynı)
-            var workerFiles = new List<IFormFile>();
-            for (int i = 0; i < workersInfo.Count; i++)
+            catch (ValidationException ex)
             {
-                var fileKey = $"workerDocument_{i}";
-                if (Request.Form.Files.Any(f => f.Name == fileKey))
-                {
-                    workerFiles.Add(Request.Form.Files[fileKey]);
-                    Console.WriteLine($"✅ Worker dosyası alındı: {fileKey}");
-                }
-                else
-                {
-                    workerFiles.Add(null);
-                }
+                return BadRequest(new { Success = false, Message = ex.Message });
             }
-
-            // 7. ParkingSpots bilgilerini al
-            var parkingSpotsJson = Request.Form.ContainsKey("parkingSpots") ? Request.Form["parkingSpots"].ToString() : "[]";
-            var parkingSpotsData = JsonSerializer.Deserialize<List<ParkingSpotDto>>(parkingSpotsJson) ?? new List<ParkingSpotDto>();
-
-            // 8. AutoMapper ile dönüştür
-            var autoPark = _mapper.Map<AutoPark>(autoParkData);
-            var pricingList = _mapper.Map<List<Pricing>>(pricingData);
-            var workers = _mapper.Map<List<Worker>>(workersInfo);
-            var parkingSpots = _mapper.Map<List<ParkingSpot>>(parkingSpotsData);
-
-            // 9. ✅ Service'i çağır - Worker pattern ile aynı
-            var autoParkId = await _autoParkService.CreateCompleteAutoParkWithToken(
-                autoPark,              // Sadece temel bilgiler
-                pricingList,           // Subcollection
-                workers,               // Subcollection
-                parkingSpots,          // Subcollection
-                workerFiles,           // Worker dosyaları: workerDocument_X pattern
-                parkingLotImages,      // ✅ Parking images: parkingLotImage_X pattern
-                token);
-
-            // 10. Başarılı response
-            var response = new
+            catch (UnauthorizedAccessException ex)
             {
-                Success = true,
-                Message = "Otopark ve tüm bağlı veriler başarıyla oluşturuldu",
-                Data = new
-                {
-                    AutoParkId = autoParkId,
-                    CreatedParkingLotImagesCount = parkingLotImages.Count,
-                    CreatedPricingCount = pricingList.Count,
-                    CreatedWorkerCount = workers.Count,
-                    CreatedParkingSpotsCount = parkingSpots.Count,
-                    MainImageUrl = parkingLotImages.Count > 0 ? "İlk fotoğraf URL'i backend'den gelecek" : null
-                }
-            };
-
-            return Ok(response);
+                return Unauthorized(new { Success = false, Message = ex.Message });
+            }
+            catch (Exception ex)
+            {
+                // Logging yapılabilir burada
+                return StatusCode(500, new { Success = false, Message = "Otopark oluşturulurken sunucu hatası oluştu" });
+            }
         }
-        catch (Exception ex)
+
+        [HttpPut("update-complete/{id}")]
+        public async Task<IActionResult> UpdateCompleteAutoPark(string id)
         {
-            Console.WriteLine($"❌ CreateCompleteAutoPark Hatası: {ex.Message}");
-            return BadRequest(new { 
-                Success = false, 
-                Message = $"Genel hata: {ex.Message}",
-                Details = ex.StackTrace
-            });
+            Console.WriteLine("UPDATE ID DEĞERİ : " + Request);
+            try
+            {
+                Console.WriteLine("UPDATE BLOĞUNDA RESULT DEĞERİ : " );
+                var result = await _completeAutoParkService.UpdateCompleteAsync(id, Request);
+
+                return Ok(new
+                {
+                    Success = true,
+                    Message = "Otopark başarıyla güncellendi",
+                    Data = new { Id = result }
+                });
+            }
+            catch (KeyNotFoundException)
+            {
+                return NotFound(new { Success = false, Message = "Otopark bulunamadı" });
+            }
+            catch (ValidationException ex)
+            {
+                return BadRequest(new { Success = false, Message = ex.Message });
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return Unauthorized(new { Success = false, Message = ex.Message });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { Success = false, Message = "Otopark güncellenirken sunucu hatası oluştu" });
+            }
         }
-    }
+
+        [HttpDelete("delete-complete/{id}")]
+        public async Task<IActionResult> DeleteCompleteAutoPark(string id)
+        {
+            try
+            {
+                await _completeAutoParkService.DeleteCompleteAsync(id, Request);
+
+                return Ok(new
+                {
+                    Success = true,
+                    Message = "Otopark başarıyla silindi"
+                });
+            }
+            catch (KeyNotFoundException)
+            {
+                return NotFound(new { Success = false, Message = "Otopark bulunamadı" });
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return Unauthorized(new { Success = false, Message = ex.Message });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { Success = false, Message = "Otopark silinirken sunucu hatası oluştu" });
+            }
+        }
+
+        [HttpGet("get-complete/{id}")]
+        public async Task<IActionResult> GetCompleteAutoPark(string id)
+        {
+            try
+            {
+                var result = await _completeAutoParkService.GetCompleteAsync(id, Request);
+
+                return Ok(new
+                {
+                    Success = true,
+                    Data = result,
+                    Message = "Otopark detayları başarıyla getirildi"
+                });
+            }
+            catch (KeyNotFoundException)
+            {
+                return NotFound(new { Success = false, Message = "Otopark bulunamadı" });
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return Unauthorized(new { Success = false, Message = ex.Message });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { Success = false, Message = "Otopark detayları getirilirken sunucu hatası oluştu" });
+            }
+        }
+
+        #endregion
+
+        /*#region Additional AutoPark Operations
+
+        [HttpGet("active-parking-lots")]
+        public async Task<ActionResult<IEnumerable<AutoPark>>> GetMyActiveParkingLots([FromHeader] string Authorization)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(Authorization))
+                    return Unauthorized(new { Success = false, Message = "Authorization header gerekli" });
+
+                string token = Authorization.Replace("Bearer ", "");
+                var activeParkingLots = await _autoParkService.GetActiveParkingLotsByTokenAsync(token);
+
+                if (!activeParkingLots.Any())
+                    return NotFound(new { Success = false, Message = "Size ait aktif otopark bulunamadı" });
+
+                return Ok(new { Success = true, Data = activeParkingLots });
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return Unauthorized(new { Success = false, Message = ex.Message });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { Success = false, Message = $"Sunucu hatası: {ex.Message}" });
+            }
+        }
+
+        [HttpGet("by-city/{city}")]
+        public async Task<ActionResult<IEnumerable<AutoPark>>> GetAutoParksByCity(string city)
+        {
+            try
+            {
+                var autoParks = await _autoParkService.GetAutoParksByCity(city);
+
+                if (!autoParks.Any())
+                    return NotFound(new { Success = false, Message = $"{city} şehrinde otopark bulunamadı" });
+
+                return Ok(new { Success = true, Data = autoParks });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { Success = false, Message = ex.Message });
+            }
+        }
+
+        [HttpGet("active")]
+        public async Task<ActionResult<IEnumerable<AutoPark>>> GetActiveAutoParks()
+        {
+            try
+            {
+                var activeAutoParks = await _autoParkService.GetAutoParksByStatus(true);
+                return Ok(new { Success = true, Data = activeAutoParks });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { Success = false, Message = ex.Message });
+            }
+        }
+
+        [HttpPost("search")]
+        public async Task<ActionResult<IEnumerable<AutoPark>>> SearchAutoParks([FromBody] Dictionary<string, object> searchCriteria)
+        {
+            try
+            {
+                var autoParks = await _autoParkService.SearchAutoParks(searchCriteria);
+                return Ok(new { Success = true, Data = autoParks });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { Success = false, Message = ex.Message });
+            }
+        }
+
+        #endregion*/
 
 
     }

@@ -39,7 +39,6 @@ namespace AutoParking.Core.Entities
         public int Floor { get; set; }
 
         [FirestoreProperty]
-        
         public bool IsActive{ get; set; }
         
      

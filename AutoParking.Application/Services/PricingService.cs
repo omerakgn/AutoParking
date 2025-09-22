@@ -1,5 +1,6 @@
 using AutoParking.Application.Interfaces;
 using AutoParking.Core.Entities;
+using AutoParking.Core.Interfaces;
 using Google.Cloud.Firestore;
 using Microsoft.Extensions.Configuration;
 
@@ -7,111 +8,123 @@ namespace AutoParking.Application.Services
 {
     public class PricingService : IPricingService
     {
+        private readonly IFirebaseService _firebaseService;
         private readonly FirestoreDb _firestoreDb;
         private readonly IConfiguration _configuration;
         private readonly string autoparkCollection;
         private readonly string pricingCollection;
 
-        public PricingService(FirestoreDb firestoreDb, IConfiguration configuration)
+        public PricingService(FirestoreDb firestoreDb, IConfiguration configuration, IFirebaseService firebaseService)
         {
             _firestoreDb = firestoreDb;
             _configuration = configuration;
+            _firebaseService = firebaseService;
             
             autoparkCollection = _configuration["FbCollectionNames:AutoParkCollection"] ?? "";
             pricingCollection = _configuration["FbCollectionNames:PricingCollection"] ?? "";
         }
 
-        public async Task<string> CreatePricing(string autoParkId, Pricing pricing)
+       public async Task<string> CreatePricing(string autoParkId, Pricing pricing)
         {
-            try
-            {
-                var docRef = _firestoreDb
-                    .Collection(autoparkCollection)
-                    .Document(autoParkId)
-                    .Collection(pricingCollection)
-                    .Document();
+            if (string.IsNullOrEmpty(pricing.Id))
+                pricing.Id = Guid.NewGuid().ToString();
 
-                var updates = new Dictionary<string, object>
-                {
-                    { "Pricing", pricing },
-                };
+            pricing.CreatedAt = DateTime.UtcNow;
 
-                // MergeAll: var olan belgeyi korur, sadece pricing'i set eder
-                await docRef.SetAsync(updates, SetOptions.MergeAll);
-
-                return docRef.Id;
-            }
-            catch (Exception ex)
-            {
-                throw new Exception($"Fiyatlandırma set edilirken hata oluştu: {ex.Message}");
-            }
+            return await _firebaseService.AddDocumentToSubCollectionWithId(
+                autoparkCollection, 
+                autoParkId, 
+                pricingCollection, 
+                pricing.Id, 
+                pricing);
         }
 
-        public async Task<Pricing> GetPricingById(string autoParkId)
+        public async Task<List<Pricing>> CreateBulkPricing(string autoParkId, List<Pricing> pricingList)
         {
-            var docRef = _firestoreDb.Collection(autoparkCollection)
-                    .Document(autoParkId)
-                    .Collection(pricingCollection)
-                    .Document();
-            var snapshot = await docRef.GetSnapshotAsync();
+            foreach (var pricing in pricingList)
+            {
+                if (string.IsNullOrEmpty(pricing.Id))
+                    pricing.Id = Guid.NewGuid().ToString();
 
-            if (!snapshot.Exists)
-                throw new Exception("Autopark bulunamadı");
+                pricing.CreatedAt = DateTime.UtcNow;
+            }
 
-            var pricing = snapshot.ConvertTo<Pricing>();
+            var pricingDict = pricingList.ToDictionary(p => p.Id, p => p);
+            await _firebaseService.BatchUpdateSubCollectionDocuments(
+                autoparkCollection, 
+                autoParkId, 
+                pricingCollection, 
+                pricingDict);
+
+            return pricingList;
+        }
+
+        public async Task<Pricing> GetPricingById(string autoParkId, string pricingId)
+        {
+            var pricing = await _firebaseService.GetSubCollectionDocument<Pricing>(
+                autoparkCollection, 
+                autoParkId, 
+                pricingCollection, 
+                pricingId);
+
+            if (pricing == null)
+                throw new Exception("Pricing bulunamadı");
+
             return pricing;
         }
-        
+
+        public async Task<List<Pricing>> GetAllPricingByAutoParkId(string autoParkId)
+        {
+            var pricings = await _firebaseService.GetSubCollectionDocuments<Pricing>(
+                autoparkCollection, 
+                autoParkId, 
+                pricingCollection);
+
+            return pricings.ToList();
+        }
 
         public async Task<bool> UpdatePricing(string autoParkId, string pricingId, Pricing pricing)
         {
-            try
-            {
-                var docRef = _firestoreDb.Collection(autoparkCollection)
-                    .Document(autoParkId)
-                    .Collection(pricingCollection)
-                    .Document();
+            var existing = await GetPricingById(autoParkId, pricingId);
+            if (existing == null)
+                throw new Exception("Güncellenecek pricing bulunamadı");
 
-                pricing.UpdatedAt = DateTime.UtcNow;
+            pricing.Id = pricingId;
+            pricing.CreatedAt = existing.CreatedAt;
+            pricing.UpdatedAt = DateTime.UtcNow;
 
-                var updates = new Dictionary<string, object>
-                {
-                    { "Pricing", pricing },
-                };
+            await _firebaseService.UpdateSubCollectionDocument(
+                autoparkCollection, 
+                autoParkId, 
+                pricingCollection, 
+                pricingId, 
+                pricing);
 
-                
-                await docRef.SetAsync(updates, SetOptions.MergeAll);
-
-                return true;
-            }
-            catch (Exception ex)
-            {
-                throw new Exception($"Fiyatlandırma set edilirken hata oluştu: {ex.Message}");
-            }
+            return true;
         }
 
-        public async Task<bool> DeletePricing (string autoParkId)
+        public async Task<bool> DeletePricing(string autoParkId, string pricingId)
         {
-            try
-            {
-                var docRef = _firestoreDb
-                    .Collection(autoparkCollection)
-                    .Document(autoParkId)
-                    .Collection(pricingCollection)
-                    .Document();
+            var existing = await GetPricingById(autoParkId, pricingId);
+            if (existing == null)
+                throw new Exception("Silinecek pricing bulunamadı");
 
-                var updates = new Dictionary<string, object>
-                {
-                    { "Pricing", FieldValue.Delete }
-                };
+            await _firebaseService.DeleteSubCollectionDocument(
+                autoparkCollection, 
+                autoParkId, 
+                pricingCollection, 
+                pricingId);
 
-                await docRef.UpdateAsync(updates);
-                return true;
-            }
-            catch (Exception ex)
-            {
-                throw new Exception($"Fiyatlandırma silinirken hata oluştu: {ex.Message}");
-            }
+            return true;
+        }
+
+        public async Task<bool> DeleteAllPricing(string autoParkId)
+        {
+            await _firebaseService.DeleteEntireSubCollection(
+                autoparkCollection, 
+                autoParkId, 
+                pricingCollection);
+            return true;
         }
 
 

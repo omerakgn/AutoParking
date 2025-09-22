@@ -1,23 +1,26 @@
+using AutoParking.Application.DTOs;
 using AutoParking.Application.Interfaces;
 using AutoParking.Core.Entities;
+using AutoParking.Core.Interfaces;
 using Google.Cloud.Firestore;
 using Microsoft.Extensions.Configuration;
-
+using AutoParking.Application.Helpers;
 namespace AutoParking.Application.Services
 {
 
     public class ParkSpotService : IParkSpotService
     {
-        
+        private readonly IFirebaseService _firebaseService;
         private readonly IConfiguration _configuration;
         private readonly FirestoreDb _firestoreDb;
         private readonly string autoparkCollection;
         private readonly string parkingSpotsCollection;
 
-        public ParkSpotService(FirestoreDb firestoreDb, IConfiguration configuration)
+        public ParkSpotService(FirestoreDb firestoreDb, IConfiguration configuration,IFirebaseService firebaseService)
         {
             _firestoreDb = firestoreDb;
             _configuration = configuration;
+            _firebaseService = firebaseService;
 
             autoparkCollection = _configuration["FbCollectionNames:AutoParkCollection"] ?? "";
             parkingSpotsCollection = _configuration["FbCollectionNames:ParkingSpotCollection"] ?? "";
@@ -26,72 +29,105 @@ namespace AutoParking.Application.Services
              
         public async Task<string> CreateParkingSpotAsync(string autoParkId, ParkingSpot spot)
         {
-           
-            try
+            if (string.IsNullOrEmpty(spot.Id))
+                spot.Id = Guid.NewGuid().ToString();
+
+            spot.CreatedAt = DateTime.UtcNow;
+            spot.IsOccupied = false;
+
+            return await _firebaseService.AddDocumentToSubCollectionWithId(
+                autoparkCollection, 
+                autoParkId, 
+                parkingSpotsCollection, 
+                spot.Id, 
+                spot);
+        }
+        public async Task<List<ParkingSpot>> GetParkingSpotsByAutoParkIdAsync(string autoParkId)
+        {
+            var spots = await _firebaseService.GetSubCollectionDocuments<ParkingSpot>(
+                autoparkCollection, 
+                autoParkId, 
+                parkingSpotsCollection);
+
+            return spots.ToList();
+        }
+        public async Task<ParkingSpot> GetParkingSpotByIdAsync(string autoParkId, string spotId)
+        {
+            var spot = await _firebaseService.GetSubCollectionDocument<ParkingSpot>(
+                autoparkCollection, 
+                autoParkId, 
+                parkingSpotsCollection, 
+                spotId);
+
+            if (spot == null)
+                throw new Exception("Parking spot bulunamadı");
+
+            return spot;
+        }
+        
+
+        public async Task<bool> DeleteParkingSpotAsync(string autoParkId, string spotId)
+        {
+            var existing = await GetParkingSpotByIdAsync(autoParkId, spotId);
+            if (existing == null)
+                throw new Exception("Silinecek parking spot bulunamadı");
+
+            await _firebaseService.DeleteSubCollectionDocument(
+                autoparkCollection, 
+                autoParkId, 
+                parkingSpotsCollection, 
+                spotId);
+
+            return true;
+        }
+
+        public async Task CreateBulkParkingSpotsAsync(string autoParkId, List<ParkingSpot> parkingSpots)
+        {
+            foreach (var spot in parkingSpots)
             {
                 if (string.IsNullOrEmpty(spot.Id))
                     spot.Id = Guid.NewGuid().ToString();
-
-                spot.CreatedAt = DateTime.UtcNow;
-
-                var docRef = _firestoreDb
-                    .Collection(autoparkCollection)
-                    .Document(autoParkId)
-                    .Collection(parkingSpotsCollection)
-                    .Document(spot.Id);
-
-                await docRef.SetAsync(spot);
-
-                return spot.Id;
+                    
+                spot.CreatedAt ??= DateTime.UtcNow;
+                spot.IsOccupied = false;
             }
-            catch (Exception ex)
-            {
-                throw new Exception($"Alt koleksiyon olarak ParkingSpot eklenemedi: {ex.Message}");
-            }
+
+            var spotDict = parkingSpots.ToDictionary(s => s.Id, s => s);
+            await _firebaseService.BatchUpdateSubCollectionDocuments(
+                autoparkCollection, 
+                autoParkId, 
+                parkingSpotsCollection, 
+                spotDict);
         }
 
-        public async Task<List<ParkingSpot>> GetParkingSpotsByAutoParkIdAsync(string autoParkId)
+        public async Task<bool> DeleteAllParkingSpotsAsync(string autoParkId)
         {
-            
-            try
-            {
-                var snapshot = await _firestoreDb
-                    .Collection(autoparkCollection)
-                    .Document(autoParkId)
-                    .Collection(parkingSpotsCollection)
-                    .GetSnapshotAsync();
-
-                return snapshot.Documents.Select(d => d.ConvertTo<ParkingSpot>()).ToList();
-            }
-            catch (Exception ex)
-            {
-                throw new Exception($"Alt koleksiyondan ParkingSpot alınamadı: {ex.Message}");
-            }
+            await _firebaseService.DeleteEntireSubCollection(
+                autoparkCollection, 
+                autoParkId, 
+                parkingSpotsCollection);
+            return true;
         }
+
+        // FOR WORKER 
         
-        public async Task CreateBulkParkingSpotsAsync(string autoParkId, List<ParkingSpot> parkingSpots)
+       public async Task<bool> UpdateParkingSpotAsync(string autoParkId, string spotId, ParkingSpotEditByWorkerDto spot)
         {
-            try
-            {
-                WriteBatch batch = _firestoreDb.StartBatch();
+            var existing = await GetParkingSpotByIdAsync(autoParkId, spotId);
+            if (existing == null)
+                throw new Exception("Güncellenecek parking spot bulunamadı");
 
-                foreach (var spot in parkingSpots)
-                {
-                    spot.CreatedAt ??= DateTime.UtcNow;
-                    spot.IsOccupied = false;
+            spot.Id = spotId;
+            var updates = DtoHelper.ToDictionary(spot);
 
-                    var spotRef = _firestoreDb.Collection(autoparkCollection).Document(autoParkId)
-                                .Collection(autoparkCollection).Document();
+            await _firebaseService.UpdateSubCollectionDocument(
+                autoparkCollection,
+                autoParkId,
+                parkingSpotsCollection,
+                spotId,
+                spot);
 
-                    batch.Set(spotRef, spot);
-                }
-
-                await batch.CommitAsync();
-            }
-            catch (Exception ex)
-            {
-                throw new Exception($"Toplu ParkingSpot eklenirken hata: {ex.Message}");
-            }
+            return true;
         }
 
     

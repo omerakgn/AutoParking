@@ -17,5 +17,12 @@ namespace AutoParking.Core.Interfaces
         Task<IEnumerable<T>> GetSubCollectionDocuments<T>(string collectionName, string docId, string subCollectionName);
         Task<string> AddDocumentToSubCollectionWithId<T>(string collectionName, string docId, string subCollectionName, string subDocId, T data);
         Task<string> AddDocumentToSubCollection<T>(string collectionName, string docId, string subCollectionName, T data);
+        Task UpdateSubCollectionDocument<T>(string collectionName, string docId, string subCollectionName, string subDocId, T data);
+        Task DeleteSubCollectionDocument(string collectionName, string docId, string subCollectionName, string subDocId);
+        Task<T?> GetSubCollectionDocument<T>(string collectionName, string docId, string subCollectionName, string subDocId);
+        Task<IEnumerable<T>> GetSubCollectionDocumentsByField<T>(string collectionName, string docId, string subCollectionName, string fieldPath, object value);
+        Task DeleteEntireSubCollection(string collectionName, string docId, string subCollectionName);
+        Task BatchUpdateSubCollectionDocuments<T>(string collectionName, string docId, string subCollectionName, Dictionary<string, T> documentsToUpdate);
+        Task BatchDeleteSubCollectionDocuments(string collectionName, string docId, string subCollectionName, List<string> documentIds);
     }
 } 

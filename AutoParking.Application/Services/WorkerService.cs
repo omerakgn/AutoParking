@@ -1,5 +1,6 @@
 using AutoParking.Application.Interfaces;
 using AutoParking.Core.Entities;
+using AutoParking.Core.Interfaces;
 using Google.Cloud.Firestore;
 using Microsoft.Extensions.Configuration;
 
@@ -7,207 +8,156 @@ namespace AutoParking.Application.Services
 {
     public class WorkerService : IWorkerService
     {
+        private readonly IFirebaseService _firebaseService;
         private readonly FirestoreDb _firestoreDb;
         private readonly IConfiguration _configuration;
         private readonly string autoparkCollection;
         private readonly string workerCollection;
 
-        public WorkerService(FirestoreDb firestoreDb, IConfiguration configuration)
+        public WorkerService(FirestoreDb firestoreDb, IConfiguration configuration,IFirebaseService firebaseService)
         {
             _firestoreDb = firestoreDb;
             _configuration = configuration;
-            
+            _firebaseService = firebaseService;
             autoparkCollection = _configuration["FbCollectionNames:AutoParkCollection"] ?? "";
             workerCollection = _configuration["FbCollectionNames:WorkerCollection"] ?? "";
         }
 
         public async Task<string> CreateWorker(string autoParkId, Worker worker)
         {
-            try
-            {
-                // Firestore otomatik ID oluşturma
-                var newDocRef = _firestoreDb
-                    .Collection(autoparkCollection)
-                    .Document(autoParkId)
-                    .Collection(workerCollection)
-                    .Document();
+            worker.Id = Guid.NewGuid().ToString();
+            worker.CreatedAt = DateTime.UtcNow;
 
-                worker.Id = newDocRef.Id;
-
-                await newDocRef.SetAsync(worker);
-
-                return worker.Id;
-            }
-            catch (Exception ex)
-            {
-                throw new Exception($"Alt koleksiyon olarak çalışan eklenemedi: {ex.Message}");
-            }
+            return await _firebaseService.AddDocumentToSubCollectionWithId(
+                autoparkCollection, 
+                autoParkId, 
+                workerCollection, 
+                worker.Id, 
+                worker);
         }
 
         public async Task<Worker> GetWorkerById(string autoParkId, string workerId)
         {
-            try
-            {
-                var docRef = _firestoreDb
-                    .Collection(autoparkCollection)
-                    .Document(autoParkId)
-                    .Collection(workerCollection)
-                    .Document(workerId);
+            var worker = await _firebaseService.GetSubCollectionDocument<Worker>(
+                autoparkCollection, 
+                autoParkId, 
+                workerCollection, 
+                workerId);
 
-                var snapshot = await docRef.GetSnapshotAsync();
+            if (worker == null)
+                throw new Exception("Çalışan bulunamadı");
 
-                if (!snapshot.Exists)
-                {
-                    throw new Exception("Çalışan bulunamadı");
-                }
-
-                return snapshot.ConvertTo<Worker>();
-            }
-            catch (Exception ex)
-            {
-                throw new Exception($"Çalışan getirilirken hata: {ex.Message}");
-            }
+            return worker;
         }
 
         public async Task<List<Worker>> GetAllWorkers(string autoParkId)
         {
-            try
-            {
-                var collection = _firestoreDb
-                    .Collection(autoparkCollection)
-                    .Document(autoParkId)
-                    .Collection(workerCollection);
+            var workers = await _firebaseService.GetSubCollectionDocuments<Worker>(
+                autoparkCollection, 
+                autoParkId, 
+                workerCollection);
 
-                var snapshot = await collection.OrderBy("Name").GetSnapshotAsync();
-
-                return snapshot.Documents
-                    .Select(doc => doc.ConvertTo<Worker>())
-                    .ToList();
-            }
-            catch (Exception ex)
-            {
-                throw new Exception($"Çalışanlar getirilirken hata: {ex.Message}");
-            }
+            return workers.ToList();
         }
 
         public async Task<bool> UpdateWorker(string autoParkId, string workerId, Worker worker)
         {
-            try
-            {
-                var docRef = _firestoreDb
-                    .Collection(autoparkCollection)
-                    .Document(autoParkId)
-                    .Collection(workerCollection)
-                    .Document(workerId);
+            // Mevcut çalışanın var olup olmadığını kontrol et
+            var existing = await GetWorkerById(autoParkId, workerId);
+            if (existing == null)
+                throw new Exception("Güncellenecek çalışan bulunamadı");
 
-                // Mevcut çalışanın var olup olmadığını kontrol et
-                var snapshot = await docRef.GetSnapshotAsync();
-                if (!snapshot.Exists)
-                {
-                    throw new Exception("Güncellenecek çalışan bulunamadı");
-                }
+            worker.Id = workerId;
+            worker.CreatedAt = existing.CreatedAt;
+            worker.UpdatedAt = DateTime.UtcNow;
 
-                // ID'yi koruyup güncelleme yap
-                worker.Id = workerId;
+            await _firebaseService.UpdateSubCollectionDocument(
+                autoparkCollection, 
+                autoParkId, 
+                workerCollection, 
+                workerId, 
+                worker);
 
-                await docRef.SetAsync(worker, SetOptions.MergeAll);
-
-                return true;
-            }
-            catch (Exception ex)
-            {
-                throw new Exception($"Çalışan güncellenirken hata: {ex.Message}");
-            }
+            return true;
         }
 
         public async Task<bool> DeleteWorker(string autoParkId, string workerId)
         {
-            try
-            {
-                var docRef = _firestoreDb
-                    .Collection(autoparkCollection)
-                    .Document(autoParkId)
-                    .Collection(workerCollection)
-                    .Document(workerId);
+            // Mevcut çalışanın var olup olmadığını kontrol et
+            var existing = await GetWorkerById(autoParkId, workerId);
+            if (existing == null)
+                throw new Exception("Silinecek çalışan bulunamadı");
 
-                // Mevcut çalışanın var olup olmadığını kontrol et
-                var snapshot = await docRef.GetSnapshotAsync();
-                if (!snapshot.Exists)
-                {
-                    throw new Exception("Silinecek çalışan bulunamadı");
-                }
+            await _firebaseService.DeleteSubCollectionDocument(
+                autoparkCollection, 
+                autoParkId, 
+                workerCollection, 
+                workerId);
 
-                await docRef.DeleteAsync();
-
-                return true;
-            }
-            catch (Exception ex)
-            {
-                throw new Exception($"Çalışan silinirken hata: {ex.Message}");
-            }
+            return true;
         }
 
-        // Ek yardımcı metodlar
+        // Bulk Operations
+        public async Task<List<Worker>> CreateBulkWorkers(string autoParkId, List<Worker> workers)
+        {
+            foreach (var worker in workers)
+            {
+                worker.Id = Guid.NewGuid().ToString();
+                worker.CreatedAt = DateTime.UtcNow;
+            }
+
+            var workerDict = workers.ToDictionary(w => w.Id, w => w);
+            await _firebaseService.BatchUpdateSubCollectionDocuments(
+                autoparkCollection, 
+                autoParkId, 
+                workerCollection, 
+                workerDict);
+
+            return workers;
+        }
+
+        public async Task<bool> DeleteAllWorkers(string autoParkId)
+        {
+            await _firebaseService.DeleteEntireSubCollection(
+                autoparkCollection, 
+                autoParkId, 
+                workerCollection);
+            return true;
+        }
+
+        // Diğer metodlar...
         public async Task<List<Worker>> GetWorkersByName(string autoParkId, string name)
         {
-            try
-            {
-                var collection = _firestoreDb
-                    .Collection(autoparkCollection)
-                    .Document(autoParkId)
-                    .Collection(workerCollection);
+            var workers = await _firebaseService.GetSubCollectionDocumentsByField<Worker>(
+                autoparkCollection, 
+                autoParkId, 
+                workerCollection, 
+                "Name", 
+                name);
 
-                var query = collection.WhereEqualTo("Name", name);
-                var snapshot = await query.GetSnapshotAsync();
-
-                return snapshot.Documents
-                    .Select(doc => doc.ConvertTo<Worker>())
-                    .ToList();
-            }
-            catch (Exception ex)
-            {
-                throw new Exception($"İsim göre çalışanlar getirilirken hata: {ex.Message}");
-            }
+            return workers.ToList();
         }
 
         public async Task<Worker?> GetWorkerByPhoneNumber(string autoParkId, string phoneNumber)
         {
-            try
-            {
-                var collection = _firestoreDb
-                    .Collection(autoparkCollection)
-                    .Document(autoParkId)
-                    .Collection(workerCollection);
+            var workers = await _firebaseService.GetSubCollectionDocumentsByField<Worker>(
+                autoparkCollection, 
+                autoParkId, 
+                workerCollection, 
+                "PhoneNumber", 
+                phoneNumber);
 
-                var query = collection.WhereEqualTo("PhoneNumber", phoneNumber);
-                var snapshot = await query.GetSnapshotAsync();
-
-                var worker = snapshot.Documents.FirstOrDefault();
-                return worker?.ConvertTo<Worker>();
-            }
-            catch (Exception ex)
-            {
-                throw new Exception($"Telefon numarasına göre çalışan getirilirken hata: {ex.Message}");
-            }
+            return workers.FirstOrDefault();
         }
 
         public async Task<int> GetWorkerCount(string autoParkId)
         {
-            try
-            {
-                var collection = _firestoreDb
-                    .Collection(autoparkCollection)
-                    .Document(autoParkId)
-                    .Collection(workerCollection);
+            var workers = await _firebaseService.GetSubCollectionDocuments<Worker>(
+                autoparkCollection, 
+                autoParkId, 
+                workerCollection);
 
-                var snapshot = await collection.GetSnapshotAsync();
-
-                return snapshot.Count;
-            }
-            catch (Exception ex)
-            {
-                throw new Exception($"Çalışan sayısı alınırken hata: {ex.Message}");
-            }
+            return workers.Count();
         }
     }
 }

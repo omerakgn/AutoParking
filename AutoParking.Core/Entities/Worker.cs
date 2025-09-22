@@ -9,6 +9,8 @@ namespace AutoParking.Core.Entities
 
         [FirestoreDocumentId]
         public string? Id { get; set; }
+        [FirestoreDocumentId]
+        public required string AutoParkId{ get; set; }
 
         [FirestoreProperty]
         public required string Name { get; set; }
@@ -23,7 +25,10 @@ namespace AutoParking.Core.Entities
         public FileDocument? IdentityDocument { get; set; }
 
         [FirestoreProperty]
-        public DateTime CreatedAt{ get; set; }
+        public DateTime CreatedAt { get; set; }
+        
+        [FirestoreProperty]
+        public DateTime? UpdatedAt{ get; set; }
 
 
 
