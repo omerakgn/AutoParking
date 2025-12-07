@@ -37,7 +37,7 @@ namespace AutoParking.Application.Interfaces
         Task DeleteCompleteAsync(string id, HttpRequest request);
 
         // File Upload Helpers - Internal helper'lar için
-        Task<FileDocument> UploadWorkerDocumentAsync(IFormFile file, string autoParkId, string workerId);
+        Task<FileDocument> UploadWorkerDocumentAsync(IFormFile file, string workerId);
         Task<FileDocument> UploadParkingLotImageAsync(IFormFile image, string autoParkId, int imageIndex);
     }
 }

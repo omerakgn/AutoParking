@@ -68,8 +68,9 @@ builder.Services.AddScoped<IParkSpotService, ParkSpotService>();
 builder.Services.AddScoped<ICommentService, CommentService>();
 builder.Services.AddScoped<IWorkerService, WorkerService>();
 builder.Services.AddScoped<IPricingService, PricingService>();
-builder.Services.AddScoped<IAuthenticatedUserService, AuthenticatedUserService>();
+builder.Services.AddScoped<IAuthUserService, AuthUserService>();
 builder.Services.AddScoped<ICompleteAutoParkService, CompleteAutoParkService>();
+builder.Services.AddScoped<IEmailService,EmailService>();
 
 builder.Services.AddAutoMapper(AppDomain.CurrentDomain.GetAssemblies());
 

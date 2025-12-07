@@ -10,14 +10,20 @@ namespace AutoParking.Application.DTOs
         [JsonPropertyName("address")]
         public string Address { get; set; } = string.Empty;
 
+        [JsonPropertyName("city")]
+        public string City { get; set; } = string.Empty;
+        
+        [JsonPropertyName("district")]
+        public string District { get; set; } = string.Empty;
+        
         [JsonPropertyName("parkingFloors")]
         public int ParkingFloors { get; set; }
 
         [JsonPropertyName("latitude")]
-        public string? Latitude { get; set; }
+        public double? Latitude { get; set; }
 
         [JsonPropertyName("longitude")]
-        public string? Longitude { get; set; }
+        public double? Longitude { get; set; }
 
         [JsonPropertyName("totalSpots")]
         public int TotalSpots { get; set; }

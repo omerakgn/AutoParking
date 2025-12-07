@@ -19,6 +19,14 @@ public class ParkingSpotMappingProfile : Profile
 
             // ParkingSpot -> ParkingSpotDto (reverse mapping)
             CreateMap<ParkingSpot, ParkingSpotDto>();
+
+
+
+             CreateMap<ParkingSpotEditByWorkerDto, ParkingSpot>()
+            .ForAllMembers(opts => opts.Condition((src, dest, srcMember) => srcMember != null));
+                
+            // Entity'den DTO'ya mapping (gerekirse)
+            CreateMap<ParkingSpot, ParkingSpotEditByWorkerDto>();
         }
     }
 

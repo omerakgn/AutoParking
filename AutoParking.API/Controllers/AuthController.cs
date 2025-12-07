@@ -24,45 +24,46 @@ namespace AutoParking.API.Controllers
 
 // AuthController.cs - Login metodunu güncelleyin
 
-[HttpPost("[action]")]
-public async Task<IActionResult> Login([FromBody] UserDto userDto)
-{
-    Console.WriteLine("GİRİŞ YAPILIYOOOOORRR !!!!!!!");
-
-    var result = await _authService.AuthenticateAsync(userDto.Email, userDto.Password);
-
-    if (!result.Success)
+    [HttpPost("[action]")]
+    public async Task<IActionResult> Login([FromBody] UserDto userDto)
     {
-        return Unauthorized(new { 
-            error = "Geçersiz kullanıcı adı veya şifre",
-            message = "E-posta veya şifre hatalı. Lütfen bilgilerinizi kontrol edin.",
-            success = false
-        });
-    }
 
-    if (result.IsFirstLogin)
-    {
+        var result = await _authService.AuthenticateAsync(userDto.Email, userDto.Password);
+
+        if (!result.Success)
+        {
+            return Unauthorized(new { 
+                error = "Geçersiz kullanıcı adı veya şifre",
+                message = "E-posta veya şifre hatalı. Lütfen bilgilerinizi kontrol edin.",
+                success = false
+            });
+        }
+
+        if (result.IsFirstLogin)
+        {
+            return Ok(new
+            {
+                success = true,
+                token = result.Token,
+                isFirstLogin = true,
+                tokenType = "temporary",
+                expiresIn = 900,
+                allowedActions = new[] { "change-password", "logout" },
+                message = "İlk giriş tespit edildi. Şifrenizi değiştirmeniz gerekmektedir.",
+                role = result.Role
+            });
+        }
+
         return Ok(new
         {
             success = true,
             token = result.Token,
-            isFirstLogin = true,
-            tokenType = "temporary",
-            expiresIn = 900,
-            allowedActions = new[] { "change-password", "logout" },
-            message = "İlk giriş tespit edildi. Şifrenizi değiştirmeniz gerekmektedir."
+            isFirstLogin = false,
+            tokenType = "access",
+            message = "Giriş başarıyla tamamlandı",
+            role =  result.Role
         });
     }
-
-    return Ok(new
-    {
-        success = true,
-        token = result.Token,
-        isFirstLogin = false,
-        tokenType = "access",
-        message = "Giriş başarıyla tamamlandı"
-    });
-}
-         
-    }
+            
+        }
 }

@@ -25,7 +25,7 @@ namespace AutoParking.Infrastructure.Services
             _db = db;
             _config = config;
         }
-            
+
         public async Task<AuthResult?> AuthenticateAsync(string email, string password)
         {
             UserRecord userRecord;
@@ -33,32 +33,29 @@ namespace AutoParking.Infrastructure.Services
             {
                 userRecord = await FirebaseAuth.DefaultInstance.GetUserByEmailAsync(email);
             }
-            catch (FirebaseAuthException ex)
+            catch (FirebaseAuthException)
             {
                 return new AuthResult { Success = false };
             }
-            
-            // 2. İlk giriş kontrolünü YAP (henüz LastSignInTimestamp güncellenmeden)
+
             bool isFirstLogin = userRecord.UserMetaData.LastSignInTimestamp == null;
-            
-            // 3. Debug için logla
-            Console.WriteLine($"Email: {email}");
-            Console.WriteLine($"Creation Time: {userRecord.UserMetaData.CreationTimestamp}");
-            Console.WriteLine($"Last Sign In BEFORE auth: {userRecord.UserMetaData.LastSignInTimestamp}");
-            Console.WriteLine($"Is First Login: {isFirstLogin}");
-            
-            // 4. ŞİMDİ şifre kontrolü yap
+
             bool isPasswordValid = await VerifyPasswordAsync(email, password);
             if (!isPasswordValid)
             {
                 return new AuthResult { Success = false };
             }
-            
+
             var uid = userRecord.Uid;
-            
-            // 5. Custom token oluştur
+
+            // role al
+            var role = "";
+            if (userRecord.CustomClaims != null && userRecord.CustomClaims.ContainsKey("role"))
+            {
+                role = userRecord.CustomClaims["role"].ToString();
+            }
+
             var additionalClaims = new Dictionary<string, object>();
-    
             if (isFirstLogin)
             {
                 additionalClaims["token_type"] = "temporary";
@@ -70,7 +67,7 @@ namespace AutoParking.Infrastructure.Services
                 additionalClaims["token_type"] = "access";
                 additionalClaims["full_access"] = true;
             }
-            
+
             string customToken = await FirebaseAuth.DefaultInstance.CreateCustomTokenAsync(uid, additionalClaims);
 
             return new AuthResult
@@ -79,10 +76,11 @@ namespace AutoParking.Infrastructure.Services
                 Token = customToken,
                 IsFirstLogin = isFirstLogin,
                 TokenType = isFirstLogin ? "temporary" : "access",
-                Claims = additionalClaims
+                Claims = additionalClaims,
+                Role = role
             };
-                
         }
+
 
         public async Task<bool> VerifyPasswordAsync(string email, string password)
         {

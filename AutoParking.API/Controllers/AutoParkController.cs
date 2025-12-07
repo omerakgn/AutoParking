@@ -231,7 +231,7 @@ namespace AutoParking.API.Controllers
             }
             catch (Exception ex)
             {
-                return StatusCode(500, new { Success = false, Message = "Otopark güncellenirken sunucu hatası oluştu" });
+                return StatusCode(500, new { Success = false, Message = "Otopark güncellenirken sunucu hatası oluştu"+ ex.Message });
             }
         }
 
@@ -242,6 +242,7 @@ namespace AutoParking.API.Controllers
             {
                 await _completeAutoParkService.DeleteCompleteAsync(id, Request);
 
+                
                 return Ok(new
                 {
                     Success = true,
@@ -286,7 +287,7 @@ namespace AutoParking.API.Controllers
             }
             catch (Exception ex)
             {
-                return StatusCode(500, new { Success = false, Message = "Otopark detayları getirilirken sunucu hatası oluştu" });
+                return StatusCode(500, new { Success = false, Message = ex.Message });
             }
         }
 

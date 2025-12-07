@@ -11,7 +11,7 @@ namespace AutoParking.Application.Services
 public class AutoParkService : IAutoParkService
 {
     private readonly IFirebaseService _firebaseService;
-    private readonly IAuthenticatedUserService _authUserService;
+    private readonly IAuthUserService _authUserService;
     private readonly IConfiguration _configuration;
     private readonly IFileStorageService _fileStorageService;
     private readonly string autoparkCollection;
@@ -24,7 +24,7 @@ public class AutoParkService : IAutoParkService
     public AutoParkService(
         IFirebaseService firebaseService, 
         IConfiguration configuration, 
-        IAuthenticatedUserService authUserService, 
+        IAuthUserService authUserService, 
         IFileStorageService fileStorageService)
     {
         _firebaseService = firebaseService;

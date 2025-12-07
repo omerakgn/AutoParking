@@ -9,9 +9,11 @@ namespace AutoParking.Application.Interfaces
         public Task<List<ParkingSpot>> GetParkingSpotsByAutoParkIdAsync(string autoParkId);
         public Task CreateBulkParkingSpotsAsync(string autoParkId, List<ParkingSpot> parkingSpots);
         Task<ParkingSpot> GetParkingSpotByIdAsync(string autoParkId, string spotId);
-        Task<bool> UpdateParkingSpotAsync(string autoParkId, string spotId, ParkingSpotEditByWorkerDto spot);
         Task<bool> DeleteParkingSpotAsync(string autoParkId, string spotId);
         Task<bool> DeleteAllParkingSpotsAsync(string autoParkId);
-        
+        Task DeleteCurrentRental(string autoParkId, string parkSpotId);
+        Task<string> CreateRentalAsync(string autoParkId, string parkSpotId, RentalTime rental);
+
+        Task<bool> ToggleParkingSpotStatusAsync(string autoParkId, string spotId, bool isActive);
         }
 } 

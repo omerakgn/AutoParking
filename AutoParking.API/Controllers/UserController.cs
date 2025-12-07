@@ -51,8 +51,8 @@ namespace AutoParking.API.Controllers
             }
         }
 
-        [HttpGet("{userId}")]
-        public async Task<IActionResult> GetUser()
+        [HttpGet("{id}")]
+        public async Task<IActionResult> GetUser(string id)
         {
 
             var token = Request.Headers["Authorization"].ToString();
@@ -68,7 +68,7 @@ namespace AutoParking.API.Controllers
 
             try
             {
-                var user = await _userService.GetUserByFirebaseToken(token);
+                var user = await _userService.GetUserById(id);
                 return Ok(user);
             }
             catch (KeyNotFoundException)

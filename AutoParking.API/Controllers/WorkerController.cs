@@ -1,21 +1,24 @@
 using AutoParking.Application.Interfaces;
 using AutoParking.Core.Entities;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 using AutoParking.Application.DTOs;
+using AutoParking.Core.Interfaces;
 using AutoMapper;
 
 namespace AutoParking.API.Controllers
 {
+    [Authorize]
     [ApiController]
     [Route("api/v1/worker/")]
     public class WorkersController : ControllerBase
     {
         private readonly IWorkerService _workerService;
-        private readonly IParkingSpotService _parkingSpotService;
-        private readonly IAuthenticatedUserService _authUserService;
+        private readonly IParkSpotService _parkingSpotService;
+        private readonly IAuthUserService _authUserService;
         private readonly IMapper _mapper;
 
-        public WorkersController(IWorkerService workerService, IMapper mapper, IParkingSpotService parkingSpotService, IAuthenticatedUserService authUserService)
+        public WorkersController(IWorkerService workerService, IMapper mapper, IParkSpotService parkingSpotService, IAuthUserService authUserService)
         {
             _workerService = workerService;
             _mapper = mapper;
@@ -23,21 +26,46 @@ namespace AutoParking.API.Controllers
             _authUserService = authUserService;
         }
 
-        [HttpPost("update-parkinglot/{spotid}")]
-        public async Task<IActionResult> UpdateParkingLot(string spotId, [FromBody] ParkingSpotEditByWorker parkingspot, [FromHeader] string Authorization)
+
+        [HttpGet("{workerId}/autopark")]
+        public async Task<ActionResult<string>> GetAutoParkIdByWorkerId(string workerId)
         {
-            if (string.IsNullOrEmpty(Authorization))
-                return Unauthorized(new { Success = false, Message = "Authorization header gerekli" });
-
-            string token = Authorization.Replace("Bearer ", "");
-            var uid = await _authUserService.GetUidFromToken(token);
-
-            //var worker = _workerService.
-
-
-
-            
+            try
+            {
+                var autoParkId = await _workerService.GetAutoParkIdByWorkerId(workerId);
+                return Ok(new { AutoParkId = autoParkId }); 
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(ex.Message);
+            }
         }
+
+        [HttpGet("{autoparkId}/get-parkingspots")]
+        public async Task<IActionResult> GetParkingSpots(string autoparkId)
+        {
+            var parkingspots = await _parkingSpotService.GetParkingSpotsByAutoParkIdAsync(autoparkId);
+            if(parkingspots == null)
+                return NotFound(new { Success = false, Message = "Otoparka ait spot bulunamadı" });
+
+            return Ok(parkingspots);
+
+
+        }
+        
+
+        [HttpGet("{autoparkId}/{spotId}/get-parkingspots-details")]
+        public async Task<IActionResult> GetParkingSpotDetails(string autoparkId, string spotId)
+        {
+            var parkingspot = await _parkingSpotService.GetParkingSpotByIdAsync(autoparkId, spotId);
+            if (parkingspot == null)
+                return NotFound(new { Success = false, Message = "Spot bilgilerine erişilemiyor." });
+
+            return Ok(parkingspot);
+
+        }
+
+
         
 
     }

@@ -8,6 +8,7 @@ namespace AutoParking.Core.Interfaces
         Task<string> AddDocumentWithDocId<T>(string collectionName, string docRefId, T data);
         Task<T?> GetDocument<T>(string collectionName, string documentId);
         Task<IEnumerable<T>> GetAllDocuments<T>(string collectionName);
+        Task<string> CreateDocumentAsync<T>(string collectionPath, T data) where T : class; 
         Task UpdateDocument<T>(string collectionName, string documentId, T data);
         Task DeleteDocument(string collectionName, string documentId);
         Task<T?> GetDocumentWithToken<T>(string collectionName, string token);
@@ -22,7 +23,12 @@ namespace AutoParking.Core.Interfaces
         Task<T?> GetSubCollectionDocument<T>(string collectionName, string docId, string subCollectionName, string subDocId);
         Task<IEnumerable<T>> GetSubCollectionDocumentsByField<T>(string collectionName, string docId, string subCollectionName, string fieldPath, object value);
         Task DeleteEntireSubCollection(string collectionName, string docId, string subCollectionName);
+        Task BatchUpdateCollectionDocuments<T>(string collectionName, Dictionary<string, T> documentsToUpdate);
         Task BatchUpdateSubCollectionDocuments<T>(string collectionName, string docId, string subCollectionName, Dictionary<string, T> documentsToUpdate);
         Task BatchDeleteSubCollectionDocuments(string collectionName, string docId, string subCollectionName, List<string> documentIds);
+        Task<int> DeleteDocumentsByField<T>(string collectionName, string fieldName, T fieldValue);
+        Task DeleteSubCollectionWithConditionAsync(string fullPath, Func<DocumentSnapshot, bool> condition);
+
+        Task DeleteSubCollectionRecursive(string collectionName, string docId, string subCollectionName);
     }
 } 

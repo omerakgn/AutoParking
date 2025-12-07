@@ -1,10 +1,11 @@
+using AutoParking.Core.Common;
 using AutoParking.Core.Enums;
 using Google.Cloud.Firestore;
 
 namespace AutoParking.Core.Entities
 {
     [FirestoreData]
-    public class User
+    public class User : IUserProfile
     {
         [FirestoreDocumentId]
         public string? Id { get; set; } = default!;
@@ -53,7 +54,6 @@ namespace AutoParking.Core.Entities
         [FirestoreProperty]
         public DateTime? UpdatedAt{ get; set; }
         public string? Password { get; set; }
-        
         
         
     }

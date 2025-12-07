@@ -16,12 +16,12 @@ namespace AutoParking.Application.Services
         private readonly IFirebaseService _firebaseService;
         private readonly IHashService _hashService;
         private readonly IFileService _fileService;
-        private readonly IAuthenticatedUserService _userRepo;
+        private readonly IAuthUserService _userRepo;
         private readonly IConfiguration _configuration;
         private readonly IMapper _mapper;
         private readonly string CollectionName;
 
-        public UserService(IFirebaseService firebaseService, IHashService hashService, IFileService fileService, IConfiguration configuration, IAuthenticatedUserService userRepo, IMapper mapper)
+        public UserService(IFirebaseService firebaseService, IHashService hashService, IFileService fileService, IConfiguration configuration, IAuthUserService userRepo, IMapper mapper)
         {
             _firebaseService = firebaseService;
             _hashService = hashService;

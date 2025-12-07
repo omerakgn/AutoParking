@@ -21,10 +21,10 @@ namespace AutoParking.Core.Entities
         public int ParkingFloors{ get; set; }
 
         [FirestoreProperty]
-        public string? Longitude { get; set; }
+        public double? Longitude { get; set; }
 
         [FirestoreProperty]
-        public string? Latitude { get; set; }
+        public double? Latitude { get; set; }
 
         [FirestoreProperty]
         public int TotalSpots { get; set; }

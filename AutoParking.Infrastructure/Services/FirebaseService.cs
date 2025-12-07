@@ -61,21 +61,28 @@ namespace AutoParking.Infrastructure.Services
                 throw new Exception($"Error getting document: {ex.Message}");
             }
         }
+        public async Task<string> CreateDocumentAsync<T>(string collectionPath, T data) where T : class
+        {
+            var collectionRef = GetCollectionReference(collectionPath);
+            var docRef = await collectionRef.AddAsync(data);
+            return docRef.Id;
+        }
+
 
         public async Task UpdateDocument<T>(string collectionName, string documentId, T data)
         {
             try
             {
-                
+
                 var docRef = _db.Collection(collectionName).Document(documentId);
-                Console.WriteLine("DOCUMENT REF : "+ docRef);
+                Console.WriteLine("DOCUMENT REF : " + docRef);
                 Console.WriteLine("DATA : " + data);
                 await docRef.SetAsync(data, SetOptions.MergeAll);
-                
+
             }
             catch (Exception ex)
             {
-                Console.WriteLine("Update Document Hatası "+ ex);
+                Console.WriteLine("Update Document Hatası " + ex);
                 throw new Exception($"Error updating document: {ex.Message}");
             }
         }
@@ -297,125 +304,286 @@ namespace AutoParking.Infrastructure.Services
             }
         }
 
-// SubCollection'daki bir dokümanı silme
-public async Task DeleteSubCollectionDocument(string collectionName, string docId, string subCollectionName, string subDocId)
-{
-    try
-    {
-        var docRef = _db.Collection(collectionName).Document(docId).Collection(subCollectionName).Document(subDocId);
-        await docRef.DeleteAsync();
-    }
-    catch (Exception ex)
-    {
-        throw new Exception($"Error deleting subcollection document: {ex.Message}");
-    }
-}
-
-// SubCollection'daki tek bir dokümanı getirme
-public async Task<T?> GetSubCollectionDocument<T>(string collectionName, string docId, string subCollectionName, string subDocId)
-{
-    try
-    {
-        var docRef = _db.Collection(collectionName).Document(docId).Collection(subCollectionName).Document(subDocId);
-        var snapshot = await docRef.GetSnapshotAsync();
-        return snapshot.Exists ? snapshot.ConvertTo<T>() : default;
-    }
-    catch (Exception ex)
-    {
-        throw new Exception($"Error getting subcollection document: {ex.Message}");
-    }
-}
-
-// SubCollection'daki dokümanları field değerine göre getirme
-public async Task<IEnumerable<T>> GetSubCollectionDocumentsByField<T>(string collectionName, string docId, string subCollectionName, string fieldPath, object value)
-{
-    try
-    {
-        var subCollectionRef = _db.Collection(collectionName).Document(docId).Collection(subCollectionName);
-        var query = subCollectionRef.WhereEqualTo(fieldPath, value);
-        var snapshot = await query.GetSnapshotAsync();
-
-        var documents = new List<T>();
-        foreach (var doc in snapshot.Documents)
+        // SubCollection'daki bir dokümanı silme
+        public async Task DeleteSubCollectionDocument(string collectionName, string docId, string subCollectionName, string subDocId)
         {
-            if (doc.Exists)
+            try
             {
-                var item = doc.ConvertTo<T>();
-                documents.Add(item);
+                var docRef = _db.Collection(collectionName).Document(docId).Collection(subCollectionName).Document(subDocId);
+                await docRef.DeleteAsync();
+            }
+            catch (Exception ex)
+            {
+                throw new Exception($"Error deleting subcollection document: {ex.Message}");
             }
         }
 
-        return documents;
-    }
-    catch (Exception ex)
-    {
-        throw new Exception($"Error getting subcollection documents by field: {ex.Message}");
-    }
-}
-
-// Tüm SubCollection'ı silme (tüm dokümanları tek tek siler)
-public async Task DeleteEntireSubCollection(string collectionName, string docId, string subCollectionName)
-{
-    try
-    {
-        var subCollectionRef = _db.Collection(collectionName).Document(docId).Collection(subCollectionName);
-        var snapshot = await subCollectionRef.GetSnapshotAsync();
-
-        // Firestore'da collection'ı direkt silme özelliği yok, tüm dokümanları tek tek silmek gerekiyor
-        var batch = _db.StartBatch();
-        foreach (var doc in snapshot.Documents)
+        // SubCollection'daki tek bir dokümanı getirme
+        public async Task<T?> GetSubCollectionDocument<T>(string collectionName, string docId, string subCollectionName, string subDocId)
         {
-            batch.Delete(doc.Reference);
+            try
+            {
+                var docRef = _db.Collection(collectionName).Document(docId).Collection(subCollectionName).Document(subDocId);
+                var snapshot = await docRef.GetSnapshotAsync();
+                return snapshot.Exists ? snapshot.ConvertTo<T>() : default;
+            }
+            catch (Exception ex)
+            {
+                throw new Exception($"Error getting subcollection document: {ex.Message}");
+            }
         }
 
-        await batch.CommitAsync();
-    }
-    catch (Exception ex)
-    {
-        throw new Exception($"Error deleting entire subcollection: {ex.Message}");
-    }
-}
+        // SubCollection'daki dokümanları field değerine göre getirme
+        public async Task<IEnumerable<T>> GetSubCollectionDocumentsByField<T>(string collectionName, string docId, string subCollectionName, string fieldPath, object value)
+        {
+            try
+            {
+                var subCollectionRef = _db.Collection(collectionName).Document(docId).Collection(subCollectionName);
+                var query = subCollectionRef.WhereEqualTo(fieldPath, value);
+                var snapshot = await query.GetSnapshotAsync();
 
-// SubCollection'daki dokümanları batch ile güncelleme
-public async Task BatchUpdateSubCollectionDocuments<T>(string collectionName, string docId, string subCollectionName, Dictionary<string, T> documentsToUpdate)
-{
-    try
-    {
-        var batch = _db.StartBatch();
+                var documents = new List<T>();
+                foreach (var doc in snapshot.Documents)
+                {
+                    if (doc.Exists)
+                    {
+                        var item = doc.ConvertTo<T>();
+                        documents.Add(item);
+                    }
+                }
+
+                return documents;
+            }
+            catch (Exception ex)
+            {
+                throw new Exception($"Error getting subcollection documents by field: {ex.Message}");
+            }
+        }
+
+        // Tüm SubCollection'ı silme (tüm dokümanları tek tek siler)
+        public async Task DeleteEntireSubCollection(string collectionName, string docId, string subCollectionName)
+        {
+            try
+            {
+                var subCollectionRef = _db.Collection(collectionName).Document(docId).Collection(subCollectionName);
+                var snapshot = await subCollectionRef.GetSnapshotAsync();
+
+                // Firestore'da collection'ı direkt silme özelliği yok, tüm dokümanları tek tek silmek gerekiyor
+                var batch = _db.StartBatch();
+                foreach (var doc in snapshot.Documents)
+                {
+                    batch.Delete(doc.Reference);
+                }
+
+                await batch.CommitAsync();
+            }
+            catch (Exception ex)
+            {
+                throw new Exception($"Error deleting entire subcollection: {ex.Message}");
+            }
+        }
+
+        public async Task BatchUpdateCollectionDocuments<T>(string collectionName, Dictionary<string, T> documentsToUpdate)
+        {
+            try
+            {
+                var batch = _db.StartBatch();
+
+                foreach (var kvp in documentsToUpdate)
+                {
+                    var docRef = _db.Collection(collectionName).Document(kvp.Key);
+                    Console.WriteLine("DOCUMENT : " + documentsToUpdate.Values);
+                    batch.Set(docRef, kvp.Value, SetOptions.MergeAll);
+                }
+
+                await batch.CommitAsync();
+            }
+            catch (Exception ex)
+            {
+                throw new Exception($"Error batch updating collection documents: {ex.Message}");
+            }
+        }
+
+        // SubCollection'daki dokümanları batch ile güncelleme
+        public async Task BatchUpdateSubCollectionDocuments<T>(string collectionName, string docId, string subCollectionName, Dictionary<string, T> documentsToUpdate)
+        {
+            try
+            {
+                var batch = _db.StartBatch();
+
+                foreach (var kvp in documentsToUpdate)
+                {
+                    var docRef = _db.Collection(collectionName).Document(docId).Collection(subCollectionName).Document(kvp.Key);
+                    batch.Set(docRef, kvp.Value, SetOptions.MergeAll);
+                }
+
+                await batch.CommitAsync();
+            }
+            catch (Exception ex)
+            {
+                throw new Exception($"Error batch updating subcollection documents: {ex.Message}");
+            }
+        }
+
+        // SubCollection'daki dokümanları batch ile silme
+        public async Task BatchDeleteSubCollectionDocuments(string collectionName, string docId, string subCollectionName, List<string> documentIds)
+        {
+            try
+            {
+                var batch = _db.StartBatch();
+
+                foreach (var documentId in documentIds)
+                {
+                    var docRef = _db.Collection(collectionName).Document(docId).Collection(subCollectionName).Document(documentId);
+                    batch.Delete(docRef);
+                }
+
+                await batch.CommitAsync();
+            }
+            catch (Exception ex)
+            {
+                throw new Exception($"Error batch deleting subcollection documents: {ex.Message}");
+            }
+        }
+
+        public async Task<int> DeleteDocumentsByField<T>(string collectionName, string fieldName, T fieldValue)
+        {
+            try
+            {
+                // İlk olarak eşleşen dökümanları buluyoruz
+                var query = _db.Collection(collectionName).WhereEqualTo(fieldName, fieldValue);
+                var querySnapshot = await query.GetSnapshotAsync();
+
+                if (querySnapshot.Count == 0)
+                {
+                    return 0; // Silinecek döküman bulunamadı
+                }
+
+                // Batch ile silme işlemi
+                var batch = _db.StartBatch();
+
+                foreach (var document in querySnapshot.Documents)
+                {
+                    batch.Delete(document.Reference);
+                }
+
+                await batch.CommitAsync();
+
+                return querySnapshot.Count; // Silinen döküman sayısını döndür
+            }
+            catch (Exception ex)
+            {
+                throw new Exception($"Error deleting documents by field {fieldName}: {ex.Message}");
+            }
+        }
         
-        foreach (var kvp in documentsToUpdate)
+        public async Task DeleteSubCollectionWithConditionAsync(string fullPath, Func<DocumentSnapshot, bool> condition)
         {
-            var docRef = _db.Collection(collectionName).Document(docId).Collection(subCollectionName).Document(kvp.Key);
-            batch.Set(docRef, kvp.Value, SetOptions.MergeAll);
+            var collectionRef = _db.Collection(fullPath);
+            var snapshot = await collectionRef.GetSnapshotAsync();
+
+            var batch = _db.StartBatch();
+            int deleteCount = 0;
+
+            foreach (var document in snapshot.Documents)
+            {
+                if (condition(document))
+                {
+                    batch.Delete(document.Reference);
+                    deleteCount++;
+                }
+
+                // Firestore batch limiti 500, her 500'de bir commit yap
+                if (deleteCount >= 500)
+                {
+                    await batch.CommitAsync();
+                    batch = _db.StartBatch();
+                    deleteCount = 0;
+                }
+            }
+
+            if (deleteCount > 0)
+            {
+                await batch.CommitAsync();
+            }
+        }
+        private CollectionReference GetCollectionReference(string collectionPath)
+        {
+            var pathParts = collectionPath.Split('/');
+            CollectionReference collectionRef = null;
+
+            for (int i = 0; i < pathParts.Length; i++)
+            {
+                if (i % 2 == 0)
+                {
+                    if (collectionRef == null)
+                    {
+                        collectionRef = _db.Collection(pathParts[i]);
+                    }
+                    else
+                    {
+                        collectionRef = collectionRef.Document(pathParts[i - 1]).Collection(pathParts[i]);
+                    }
+                }
+            }
+
+            return collectionRef;
         }
 
-        await batch.CommitAsync();
-    }
-    catch (Exception ex)
-    {
-        throw new Exception($"Error batch updating subcollection documents: {ex.Message}");
-    }
-}
-
-// SubCollection'daki dokümanları batch ile silme
-public async Task BatchDeleteSubCollectionDocuments(string collectionName, string docId, string subCollectionName, List<string> documentIds)
-{
-    try
-    {
-        var batch = _db.StartBatch();
-        
-        foreach (var documentId in documentIds)
+        // FirebaseService.cs içine bu metodu ekle
+        public async Task DeleteSubCollectionRecursive(string collectionName, string docId, string subCollectionName)
         {
-            var docRef = _db.Collection(collectionName).Document(docId).Collection(subCollectionName).Document(documentId);
-            batch.Delete(docRef);
+            try
+            {
+                var subCollectionRef = _db.Collection(collectionName).Document(docId).Collection(subCollectionName);
+                var snapshot = await subCollectionRef.GetSnapshotAsync();
+
+                foreach (var doc in snapshot.Documents)
+                {
+                    // Her dokümanın alt koleksiyonlarını kontrol et ve sil
+                    var subCollections = await doc.Reference.ListCollectionsAsync().ToListAsync();
+                    
+                    foreach (var subCol in subCollections)
+                    {
+                        await DeleteCollectionRecursive(subCol);
+                    }
+
+                    // Dokümanı sil
+                    await doc.Reference.DeleteAsync();
+                }
+            }
+            catch (Exception ex)
+            {
+                throw new Exception($"Error deleting subcollection recursively: {ex.Message}");
+            }
         }
 
-        await batch.CommitAsync();
-    }
-    catch (Exception ex)
-    {
-        throw new Exception($"Error batch deleting subcollection documents: {ex.Message}");
-    }
-}
+        // Yardımcı metod - herhangi bir collection referansını recursive siler
+        private async Task DeleteCollectionRecursive(CollectionReference collectionRef)
+        {
+            try
+            {
+                var snapshot = await collectionRef.GetSnapshotAsync();
+
+                foreach (var doc in snapshot.Documents)
+                {
+                    // Alt koleksiyonları kontrol et
+                    var subCollections = await doc.Reference.ListCollectionsAsync().ToListAsync();
+                    
+                    foreach (var subCol in subCollections)
+                    {
+                        await DeleteCollectionRecursive(subCol);
+                    }
+
+                    // Dokümanı sil
+                    await doc.Reference.DeleteAsync();
+                }
+            }
+            catch (Exception ex)
+            {
+                throw new Exception($"Error deleting collection recursively: {ex.Message}");
+            }
+        }
+
     }
 } 

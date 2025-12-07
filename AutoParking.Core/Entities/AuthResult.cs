@@ -7,5 +7,6 @@ namespace AutoParking.Core.Entities
         public bool IsFirstLogin { get; set; }
         public string TokenType { get; set; } // "access" veya "temporary"
         public Dictionary<string, object> Claims { get; set; } = new();
+        public string Role { get; set; }
     }
 }

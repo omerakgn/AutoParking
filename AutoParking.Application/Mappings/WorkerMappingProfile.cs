@@ -10,8 +10,6 @@ namespace AutoParking.Application.Mappings
         {
             // WorkerDto -> Worker
             CreateMap<WorkerDto, Worker>()
-                .ForMember(dest => dest.Id, opt => opt.Ignore())
-                .ForMember(dest => dest.Id, opt => opt.Ignore())
                 .ForMember(dest => dest.IdentityDocument, opt => opt.Ignore())
                 .ForMember(dest => dest.CreatedAt, opt => opt.Ignore());
 
