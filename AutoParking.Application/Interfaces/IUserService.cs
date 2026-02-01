@@ -11,8 +11,8 @@ namespace AutoParking.Application.Interfaces
         Task<User?> GetUserById(string userId);
         Task<UserDto?> GetUserByEmail(string email);
         Task<DocumentSnapshot?> CheckFirebaseUserExist(string email);
-        Task UpdateUser(string userId, UserDto user);
-        Task DeleteUser(string userId);
+        Task UpdateUser(string userId, UserDto user, string actorUserId);
+        Task DeleteUser(string userId, string actorUserId);
         Task<UserDto> GetUserByFirebaseToken(string token);
         Task UpdateAuthenticatedUser(string userId, UserDto user);
 

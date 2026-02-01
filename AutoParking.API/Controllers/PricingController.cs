@@ -4,6 +4,7 @@ using AutoParking.Core.Entities;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
 using AutoMapper;
+using System.Security.Claims; // EKLENDİ
 
 namespace AutoParking.API.Controllers
 {
@@ -14,11 +15,21 @@ namespace AutoParking.API.Controllers
     {
         private readonly IPricingService _pricingService;
         private readonly IMapper _mapper;
+        // Eğer IAuthUserService yoksa constructor'a ekle, genelde token çözmek için lazım olur
+        // Ama şimdilik sadece Claims'den alacağız.
 
         public PricingController(IPricingService pricingService, IMapper mapper)
         {
             _pricingService = pricingService;
             _mapper = mapper;
+        }
+
+        // --- YARDIMCI METOT ---
+        private string GetUserId()
+        {
+            return User.FindFirst("user_id")?.Value ?? 
+                   User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? 
+                   "unknown";
         }
 
         [HttpPost]
@@ -27,10 +38,10 @@ namespace AutoParking.API.Controllers
             if (!ModelState.IsValid)
                 return BadRequest(ModelState);
 
-            // AutoMapper ile DTO'yu Entity'ye çevir
             var pricing = _mapper.Map<Pricing>(pricingDto);
-
-            var id = await _pricingService.CreatePricing(autoParkId, pricing);
+            
+            // userId gönderiyoruz
+            var id = await _pricingService.CreatePricing(autoParkId, pricing, GetUserId());
 
             return CreatedAtAction(nameof(GetById), new { autoParkId, pricingId = id }, new { id, message = "Fiyatlandırma oluşturuldu." });
         }
@@ -41,11 +52,8 @@ namespace AutoParking.API.Controllers
             var pricing = await _pricingService.GetPricingById(autoParkId,pricingId);
             
             if (pricing == null)
-            {
                 return NotFound("Fiyatlandırma bulunamadı.");
-            }
 
-            // AutoMapper ile Entity'yi DTO'ya çevir
             var pricingDto = _mapper.Map<PricingDto>(pricing);
             return Ok(pricingDto);
         }
@@ -58,7 +66,8 @@ namespace AutoParking.API.Controllers
                 if (string.IsNullOrEmpty(autoParkId))
                     return BadRequest("AutoPark ID gereklidir.");
 
-                var result = await _pricingService.DeleteAllPricing(autoParkId);
+                // userId gönderiyoruz
+                var result = await _pricingService.DeleteAllPricing(autoParkId, GetUserId());
 
                 if (result)
                     return Ok(new { message = "Fiyatlandırma başarıyla silindi." });

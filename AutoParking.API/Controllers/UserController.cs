@@ -3,39 +3,53 @@ using AutoParking.Core.Entities;
 using AutoParking.Application.Interfaces;
 using AutoParking.Application.DTOs;
 using Microsoft.AspNetCore.Authorization;
+using AutoParking.Core.Interfaces; // IAuthUserService için
+using System.Security.Claims;
 
 namespace AutoParking.API.Controllers
 {
     [ApiController]
     [Route("api/v1/businessowner")]
-
     public class UserController : ControllerBase
     {
         private readonly IUserService _userService;
-
+        // User Controller içinde token çözümlemek gerekirse diye eklenebilir ama şu an servisi kullanmıyoruz burada
+        
         public UserController(IUserService userService)
         {
             _userService = userService;
         }
+        
+        // --- YARDIMCI METOT ---
+        // Not: UserController'da Auth servisi inject edilmediği için sadece User.Claims'e bakıyoruz.
+        // Eğer token'dan manuel çözmek istersen IAuthUserService inject etmelisin.
+        private string GetCurrentUserId()
+        {
+            return User.FindFirst("user_id")?.Value ?? 
+                   User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? 
+                   "anonymous";
+        }
 
         [HttpPost]
         [Consumes("multipart/form-data")]
-        public async Task<IActionResult> CreateUser
-        (
-        [FromForm] UserDto request,
-        IFormFile? identityDocument,
-        IFormFile? commercialLicense)
+        public async Task<IActionResult> CreateUser(
+            [FromForm] UserDto request,
+            IFormFile? identityDocument,
+            IFormFile? commercialLicense)
         {
             try
             {
                 var existingUser = await _userService.CheckFirebaseUserExist(request.Email);
                 if (existingUser != null)
                 {
-                    await _userService.UpdateUser(existingUser.Id,request);
-                   return Ok(new
-                   {
-                       message = "Aynı mail adresine sahip kullanıcı bulundu. Kullanıcı bilgileri güncellendi",
-                       email = request.Email,
+                    // UpdateUser için actorUserId parametresi ekledik.
+                    // Henüz login olmadığı için "System" veya "Self" diyebiliriz.
+                    await _userService.UpdateUser(existingUser.Id, request, existingUser.Id);
+                    
+                    return Ok(new
+                    {
+                        message = "Aynı mail adresine sahip kullanıcı bulundu. Kullanıcı bilgileri güncellendi",
+                        email = request.Email,
                         isExisted = true,
                     });
                 }
@@ -43,7 +57,7 @@ namespace AutoParking.API.Controllers
                 request.IdentityDocument = identityDocument;
                 request.CommercialLicense = commercialLicense;
                 var userId = await _userService.CreateUser(request);
-                return Ok(new { UserId = userId, message = "Kaydınız başarıyla oluşturulmuştur.",isExisted = false });
+                return Ok(new { UserId = userId, message = "Kaydınız başarıyla oluşturulmuştur.", isExisted = false });
             }
             catch (Exception ex)
             {
@@ -54,18 +68,9 @@ namespace AutoParking.API.Controllers
         [HttpGet("{id}")]
         public async Task<IActionResult> GetUser(string id)
         {
-
-            var token = Request.Headers["Authorization"].ToString();
-
-            if (!string.IsNullOrEmpty(token) && token.StartsWith("Bearer "))
-            {
-
-                var actualToken = token.Substring("Bearer ".Length).Trim();
-
-
-                token = actualToken;
-            }
-
+            // Buradaki manuel token çözümlemeyi kaldırdım, Service zaten token istemiyor ID istiyor.
+            // Güvenlik için [Authorize] eklemen ve GetCurrentUserId() ile kontrol etmen önerilir.
+            
             try
             {
                 var user = await _userService.GetUserById(id);
@@ -86,7 +91,11 @@ namespace AutoParking.API.Controllers
         {
             try
             {
-                await _userService.UpdateUser(userId, user);
+                // İşlemi yapan kişi
+                var actorId = GetCurrentUserId();
+                if (actorId == "anonymous") actorId = userId; // Fallback
+
+                await _userService.UpdateUser(userId, user, actorId);
                 return Ok(new { Message = "User updated successfully" });
             }
             catch (KeyNotFoundException)
@@ -104,7 +113,10 @@ namespace AutoParking.API.Controllers
         {
             try
             {
-                await _userService.DeleteUser(userId);
+                var actorId = GetCurrentUserId();
+                if (actorId == "anonymous") actorId = userId; 
+
+                await _userService.DeleteUser(userId, actorId);
                 return Ok(new { Message = "User deleted successfully" });
             }
             catch (KeyNotFoundException)
@@ -123,9 +135,7 @@ namespace AutoParking.API.Controllers
             try
             {
                 var user = await _userService.GetUserByEmail(request.Email);
-               
                 
-                // Şifreyi güncelle
                 var userDto = new UserDto()
                 {
                     Id = user.Id,
@@ -134,22 +144,19 @@ namespace AutoParking.API.Controllers
                 };
 
                 Console.WriteLine("USER DTO :" + userDto.Id + userDto.Email + userDto.Password);
+                
+                // UpdateAuthenticatedUser loglamayı kendi içinde yapıyor
                 await _userService.UpdateAuthenticatedUser(user.Id, userDto);
-
 
                 return Ok(new { Message = "Şifreniz başarıyla değiştirildi. Giriş yapabilirsiniz" });
             }
             catch (Exception ex)
             {
-              
                   return Conflict(new { 
                     success = false, 
-                    error = "Bir hata oluştu. Lütfen tekrar deneyin.",
-                   
+                    error = "Bir hata oluştu. Lütfen tekrar deneyin."
                 });
             }
-
-            }
-            
+        }
     }
-} 
+}

@@ -1,0 +1,16 @@
+C:\Users\Sistem\AutoParking\AutoParking.Application\bin\Release\net8.0\AutoParking.Application.deps.json
+C:\Users\Sistem\AutoParking\AutoParking.Application\bin\Release\net8.0\AutoParking.Application.dll
+C:\Users\Sistem\AutoParking\AutoParking.Application\bin\Release\net8.0\AutoParking.Application.pdb
+C:\Users\Sistem\AutoParking\AutoParking.Application\bin\Release\net8.0\AutoParking.Core.dll
+C:\Users\Sistem\AutoParking\AutoParking.Application\bin\Release\net8.0\AutoParking.Core.pdb
+C:\Users\Sistem\AutoParking\AutoParking.Application\obj\Release\net8.0\AutoParking.Application.csproj.AssemblyReference.cache
+C:\Users\Sistem\AutoParking\AutoParking.Application\obj\Release\net8.0\AutoParking.Application.GeneratedMSBuildEditorConfig.editorconfig
+C:\Users\Sistem\AutoParking\AutoParking.Application\obj\Release\net8.0\AutoParking.Application.AssemblyInfoInputs.cache
+C:\Users\Sistem\AutoParking\AutoParking.Application\obj\Release\net8.0\AutoParking.Application.AssemblyInfo.cs
+C:\Users\Sistem\AutoParking\AutoParking.Application\obj\Release\net8.0\AutoParking.Application.csproj.CoreCompileInputs.cache
+C:\Users\Sistem\AutoParking\AutoParking.Application\obj\Release\net8.0\AutoParking.Application.sourcelink.json
+C:\Users\Sistem\AutoParking\AutoParking.Application\obj\Release\net8.0\AutoPark.B9FF5ECF.Up2Date
+C:\Users\Sistem\AutoParking\AutoParking.Application\obj\Release\net8.0\AutoParking.Application.dll
+C:\Users\Sistem\AutoParking\AutoParking.Application\obj\Release\net8.0\refint\AutoParking.Application.dll
+C:\Users\Sistem\AutoParking\AutoParking.Application\obj\Release\net8.0\AutoParking.Application.pdb
+C:\Users\Sistem\AutoParking\AutoParking.Application\obj\Release\net8.0\ref\AutoParking.Application.dll

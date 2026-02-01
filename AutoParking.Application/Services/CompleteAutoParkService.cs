@@ -19,6 +19,7 @@ namespace AutoParking.Application.Services
         private readonly IFirebaseService _firebaseService;
         private readonly IAuthUserService _authUserService;
         private readonly IFileStorageService _fileStorageService;
+        private readonly IAuditLogService _auditLogService; // EKLENDİ
 
         private readonly string autoparkCollection = "parkinglot";
         private readonly string imagesSubCollection = "images";
@@ -31,7 +32,8 @@ namespace AutoParking.Application.Services
             IMapper mapper,
             IFirebaseService firebaseService,
             IAuthUserService authUserService,
-            IFileStorageService fileStorageService)
+            IFileStorageService fileStorageService,
+            IAuditLogService auditLogService) // CONSTRUCTOR GÜNCELLENDİ
         {
             _autoParkService = autoParkService;
             _workerService = workerService;
@@ -41,12 +43,12 @@ namespace AutoParking.Application.Services
             _firebaseService = firebaseService;
             _authUserService = authUserService;
             _fileStorageService = fileStorageService;
+            _auditLogService = auditLogService;
         }
 
         #region Main Complete CRUD Operations
 
         public async Task<string> CreateCompleteAutoParkWithToken(
-            
             AutoPark autoPark,
             List<Pricing> pricingList,
             List<Worker> workers,
@@ -65,33 +67,45 @@ namespace AutoParking.Application.Services
                 autoPark.Info.OwnerId = uid;
                 autoPark.Info.CreatedAt = DateTime.UtcNow;
                 
+                // Doğrudan Firebase servisi kullanıldığı için LOG'u burada elle atıyoruz
                 var autoParkId = await _firebaseService.AddDocumentWithDocId(
                     autoparkCollection, 
                     autoPark.Id, 
                     autoPark);
 
+                // LOGLAMA (Ana Otopark)
+                _ = _auditLogService.LogAsync(
+                    userId: uid,
+                    action: "CreateCompleteAutoPark",
+                    collection: autoparkCollection,
+                    docId: autoParkId,
+                    oldValue: null,
+                    newValue: autoPark
+                );
+
                 // 2. Parking lot images'ları yükle
                 if (parkingLotImages != null && parkingLotImages.Count > 0)
                 {
+                    // Resim yükleme logları dosya servisinde veya burada ayrıca tutulabilir
                     await ProcessParkingLotImagesAsync(autoParkId, parkingLotImages);
                 }
 
-                // 3. Pricing subcollection'ını oluştur
+                // 3. Pricing subcollection (userId iletildi -> PricingService loglayacak)
                 if (pricingList != null && pricingList.Count > 0)
                 {
-                    await _pricingService.CreateBulkPricing(autoParkId, pricingList);
+                    await _pricingService.CreateBulkPricing(autoParkId, pricingList, uid);
                 }
 
-                // 4. Workers collection'ını oluştur
+                // 4. Workers collection (userId iletildi -> WorkerService loglayacak)
                 if (workers != null && workers.Count > 0)
                 {
-                    await ProcessWorkersWithDocumentsAsync(autoParkId, workers, workerDocuments);
+                    await ProcessWorkersWithDocumentsAsync(autoParkId, workers, workerDocuments, uid);
                 }
 
-                // 5. ParkingSpots subcollection'ını oluştur
+                // 5. ParkingSpots subcollection (userId iletildi -> ParkSpotService loglayacak)
                 if (parkingSpots != null && parkingSpots.Count > 0)
                 {
-                    await _parkSpotService.CreateBulkParkingSpotsAsync(autoParkId, parkingSpots);
+                    await _parkSpotService.CreateBulkParkingSpotsAsync(autoParkId, parkingSpots, uid);
                 }
 
                 return autoParkId;
@@ -121,43 +135,49 @@ namespace AutoParking.Application.Services
                 if (existingAutoPark == null)
                     throw new KeyNotFoundException($"AutoPark with ID {id} not found");
 
+                // Eski veriyi sakla
+                var oldValue = new { Name = existingAutoPark.Info.Name, Address = existingAutoPark.Info.Address };
+
                 // CreatedAt'i koru, UpdatedAt'i güncelle
                 autoPark.Id = id;
                 autoPark.Info.OwnerId = uid;
-                autoPark.Info.CreatedAt = existingAutoPark.Info.CreatedAt; // Mevcut CreatedAt'i koru
+                autoPark.Info.CreatedAt = existingAutoPark.Info.CreatedAt; 
                 autoPark.Info.UpdatedAt = DateTime.UtcNow;
                 
-                Console.WriteLine("GÜNCELLEME TARİHİ : " + autoPark.Info.UpdatedAt);
-                Console.WriteLine("Oluşturulma TARİHİ : " + autoPark.Info.CreatedAt );
                 await _firebaseService.UpdateDocument(autoparkCollection, id, autoPark);
-                Console.WriteLine("AUTOPARK DOCUMENT UPDATED !!!");
+                
+                // LOGLAMA (Ana Otopark Güncellemesi)
+                _ = _auditLogService.LogAsync(
+                    userId: uid,
+                    action: "UpdateCompleteAutoPark",
+                    collection: autoparkCollection,
+                    docId: id,
+                    oldValue: oldValue,
+                    newValue: autoPark
+                );
+
+                // 2. Images güncelle
                 if (existingImages != null)
-                 {
-                     // 2. Images güncelle
+                {
                      await UpdateParkingLotImagesAsync(id, parkingLotImages, existingImages);
-                 }
+                }
 
-
-                // 3. Pricing subcollection'ını güncelle
+                // 3. Pricing (userId iletildi)
                 if (pricingList != null)
                 {
-
-                    await UpdatePricingSubcollectionAsync(id, pricingList);
-                    Console.WriteLine("Pricing Updated");
+                    await UpdatePricingSubcollectionAsync(id, pricingList, uid);
                 }
 
-                // 4. Workers collection'ını güncelle
+                // 4. Workers (userId iletildi)
                 if (workers != null)
                 {
-                    await UpdateWorkersAsync(id, workers, workerDocuments);
-                    Console.WriteLine("Workers Updated");
+                    await UpdateWorkersAsync(id, workers, workerDocuments, uid);
                 }
 
-                // 5. ParkingSpots subcollection'ını güncelle
+                // 5. ParkingSpots (userId iletildi)
                 if (parkingSpots != null)
                 {
-                    await UpdateParkingSpotsSubcollectionAsync(id, parkingSpots);
-                    Console.WriteLine("ParkingSpots Updated");
+                    await UpdateParkingSpotsSubcollectionAsync(id, parkingSpots, uid);
                 }
 
                 return id;
@@ -173,20 +193,33 @@ namespace AutoParking.Application.Services
         {
             try
             {
-                // Authorization kontrolü
+                // Authorization kontrolü ve UID alımı
+                var uid = await _authUserService.GetUidFromToken(token);
                 await ValidateAutoParkOwnership(id, token);
                 
                 var autopark = await _firebaseService.GetDocument<AutoPark>(autoparkCollection, id);
 
+                // Silinen veriyi yedeğe al
                 await _firebaseService.AddDocumentWithDocId(
                     "deleted_parkinglot",
                     id,
                     autopark);
-                // 1. Subcollection'ları ve dosyaları sil
-                await DeleteAllSubcollectionsAsync(id);
+
+                // 1. Subcollection'ları sil (userId iletildi)
+                await DeleteAllSubcollectionsAsync(id, uid);
                 
                 // 2. Ana dökümanı sil
                 await _firebaseService.DeleteDocument(autoparkCollection, id);
+
+                // LOGLAMA (Ana Otopark Silinmesi)
+                _ = _auditLogService.LogAsync(
+                    userId: uid,
+                    action: "DeleteCompleteAutoPark",
+                    collection: autoparkCollection,
+                    docId: id,
+                    oldValue: autopark,
+                    newValue: "Moved to deleted_parkinglot"
+                );
             }
             catch (Exception ex)
             {
@@ -196,26 +229,15 @@ namespace AutoParking.Application.Services
 
         public async Task<object> GetCompleteAsync(string id, HttpRequest request)
         {
+            // Loglama yok (Read işlemi)
             Console.WriteLine("GetCompleteAsync çağrıldı");
-            // Token kontrolü
             var authHeader = request.Headers["Authorization"].FirstOrDefault();
             var token = authHeader?.Replace("Bearer ", "");
 
-
-            // Authorization kontrolü
             await ValidateAutoParkOwnership(id, token);
 
-            Console.WriteLine("Authorization başarılı");
-
-            // Complete AutoPark verilerini getir
             var autoPark = await _autoParkService.GetAutoParkByIdAsync(id);
-            Console.WriteLine("AUTOPARK NULL DEĞİL");
-            
             var workers = await _workerService.GetAllWorkers(id);
-            if(workers == null)
-                Console.WriteLine("WORKERS NULL");
-            else
-                Console.WriteLine("WORKERS NULL DEĞİL");
             var parkingSpots = await _parkSpotService.GetParkingSpotsByAutoParkIdAsync(id);
             var pricing = await _pricingService.GetAllPricingByAutoParkId(id);
             var images = await _firebaseService.GetSubCollectionDocuments<ParkingLotImageData>(
@@ -237,18 +259,15 @@ namespace AutoParking.Application.Services
 
         public async Task<string> CreateCompleteAsync(HttpRequest request)
         {
-            // Token kontrolü
             var authHeader = request.Headers["Authorization"].FirstOrDefault();
             var token = authHeader?.Replace("Bearer ", "");
             
             if (string.IsNullOrEmpty(token))
                 throw new UnauthorizedAccessException("Token gerekli");
 
-            // FormData'yı parse et
             var form = await request.ReadFormAsync();
             var parsedData = await ParseRequestAsync(form);
 
-            // Complete AutoPark oluştur
             return await CreateCompleteAutoParkWithToken(
                 parsedData.AutoPark,
                 parsedData.PricingList,
@@ -263,49 +282,42 @@ namespace AutoParking.Application.Services
         {
             try
             {
-                // Token kontrolü
                 var authHeader = request.Headers["Authorization"].FirstOrDefault();
                 var token = authHeader?.Replace("Bearer ", "");
 
                 if (string.IsNullOrEmpty(token))
                     throw new UnauthorizedAccessException("Token gerekli");
 
-                // FormData'yı parse et
                 try
                 {
                     var form = await request.ReadFormAsync();
                     var parsedData = await ParseRequestAsync(form, id);
                     return await UpdateCompleteAutoPark(
-                    id,
-                    parsedData.AutoPark,
-                    parsedData.PricingList,
-                    parsedData.Workers,
-                    parsedData.ParkingSpots,
-                    parsedData.WorkerDocuments,
-                    parsedData.ParkingLotImages,
-                    parsedData.ExistingImages,
-                    token);
+                        id,
+                        parsedData.AutoPark,
+                        parsedData.PricingList,
+                        parsedData.Workers,
+                        parsedData.ParkingSpots,
+                        parsedData.WorkerDocuments,
+                        parsedData.ParkingLotImages,
+                        parsedData.ExistingImages,
+                        token);
                 }
                 catch (Exception ex)
                 {
                     Console.WriteLine("Parsed data have problem"+ ex.Message);
+                    return null;
                 }
-
-                return null;
-                // Complete AutoPark güncelle
-                
             }
             catch(Exception ex)
             {
                 Console.WriteLine("UpdateAsync metodunda hata var");
                 return null;
             }
-            
         }
 
         public async Task DeleteCompleteAsync(string id, HttpRequest request)
         {
-            // Token kontrolü
             var authHeader = request.Headers["Authorization"].FirstOrDefault();
             var token = authHeader?.Replace("Bearer ", "");
             
@@ -318,7 +330,7 @@ namespace AutoParking.Application.Services
         #endregion
 
         #region File Upload Methods
-
+        // (Bu kısımlar değişmedi, loglamaya gerek yok - Dosya sistemi)
         public async Task<FileDocument> UploadParkingLotImageAsync(IFormFile image, string autoParkId, int imageIndex)
         {
             if (image == null || image.Length == 0)
@@ -361,7 +373,6 @@ namespace AutoParking.Application.Services
                 FileSize = file.Length
             };
         }
-
         #endregion
 
         #region Private Helper Methods
@@ -377,16 +388,15 @@ namespace AutoParking.Application.Services
 
         private async Task ProcessParkingLotImagesAsync(string autoParkId, List<IFormFile> parkingLotImages)
         {
+            // Resim yükleme kodları aynı kalıyor
             for (int i = 0; i < parkingLotImages.Count; i++)
             {
                 var imageFile = parkingLotImages[i];
-                
                 if (imageFile != null && imageFile.Length > 0)
                 {
                     try
                     {
                         var imageDocument = await UploadParkingLotImageAsync(imageFile, autoParkId, i);
-                        
                         var imageId = Guid.NewGuid().ToString();
                         var imageData = new ParkingLotImageData
                         {
@@ -404,11 +414,7 @@ namespace AutoParking.Application.Services
                         };
 
                         await _firebaseService.AddDocumentToSubCollectionWithId(
-                            autoparkCollection,
-                            autoParkId,
-                            imagesSubCollection,
-                            imageId,
-                            imageData);
+                            autoparkCollection, autoParkId, imagesSubCollection, imageId, imageData);
                     }
                     catch (Exception ex)
                     {
@@ -418,11 +424,11 @@ namespace AutoParking.Application.Services
             }
         }
 
-        private async Task ProcessWorkersWithDocumentsAsync(string autoParkId, List<Worker> workers, List<IFormFile> workerDocuments)
+        // userId parametresi eklendi
+        private async Task ProcessWorkersWithDocumentsAsync(string autoParkId, List<Worker> workers, List<IFormFile> workerDocuments, string userId)
         {
             for (int i = 0; i < workers.Count; i++)
             {
-
                 var worker = workers[i];
                 worker.AutoParkId = autoParkId;
                 var workerId = Guid.NewGuid().ToString();
@@ -430,25 +436,18 @@ namespace AutoParking.Application.Services
                 if (i < workerDocuments.Count && workerDocuments[i] != null)
                 {
                     var document = workerDocuments[i];
-
-
                     var fileDocument = await UploadWorkerDocumentAsync(document, workerId);
                     worker.IdentityDocument = fileDocument;
-
-                    Console.WriteLine("WORKER EMAİL IN COMPLETEAS : " + worker.Email.ToString());
                 }
 
-                await _workerService.CreateWorkerWithId(autoParkId, worker, workerId);
-                Console.WriteLine("ÇALIŞAN OLUŞIYI");
+                // Service çağrılırken userId iletiliyor -> WorkerService loglayacak
+                await _workerService.CreateWorkerWithId(autoParkId, worker, workerId, userId);
             }
-
-            
-            
-
         }
 
         private async Task UpdateParkingLotImagesAsync(string autoParkId, List<IFormFile> newImages, List<ExistingImageDto> existingImages)
         {
+            // Resim silme/güncelleme kodları aynı
             var currentImages = await _firebaseService.GetSubCollectionDocuments<ParkingLotImageData>(
                 autoparkCollection, autoParkId, imagesSubCollection);
 
@@ -461,7 +460,6 @@ namespace AutoParking.Application.Services
                 {
                     await _fileStorageService.DeleteFileAsync(imageToDelete.FirebaseStoragePath);
                 }
-                
                 await _firebaseService.DeleteSubCollectionDocument(
                     autoparkCollection, autoParkId, imagesSubCollection, imageToDelete.Id);
             }
@@ -469,15 +467,12 @@ namespace AutoParking.Application.Services
             if (newImages != null && newImages.Count > 0)
             {
                 int startOrder = existingImages.Count;
-                
                 for (int i = 0; i < newImages.Count; i++)
                 {
                     var imageFile = newImages[i];
-                    
                     if (imageFile != null && imageFile.Length > 0)
                     {
                         var imageDocument = await UploadParkingLotImageAsync(imageFile, autoParkId, startOrder + i);
-                        
                         var imageId = Guid.NewGuid().ToString();
                         var imageData = new ParkingLotImageData
                         {
@@ -501,254 +496,142 @@ namespace AutoParking.Application.Services
             }
         }
 
-        private async Task UpdatePricingSubcollectionAsync(string autoParkId, List<Pricing> pricingList)
+        // userId parametresi eklendi
+        private async Task UpdatePricingSubcollectionAsync(string autoParkId, List<Pricing> pricingList, string userId)
         {
-            await _pricingService.DeleteAllPricing(autoParkId);
-            await _pricingService.CreateBulkPricing(autoParkId, pricingList);
+            // Alt servisler userId alıyor -> Loglama orada yapılıyor
+            await _pricingService.DeleteAllPricing(autoParkId, userId);
+            await _pricingService.CreateBulkPricing(autoParkId, pricingList, userId);
         }
 
-// CompleteAutoParkService.cs
-
-// CompleteAutoParkService.cs
-
-private async Task UpdateWorkersAsync(string autoParkId, List<Worker> workers, List<IFormFile> workerDocuments)
-{
-    try
-    {   
-        Console.WriteLine("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
-        Console.WriteLine("UpdateWorkersAsync BAŞLADI");
-        Console.WriteLine($"📥 autoParkId: {autoParkId}");
-        Console.WriteLine($"📥 Gelen worker sayısı: {workers?.Count ?? 0}");
-        Console.WriteLine($"📥 Gelen dosya sayısı: {workerDocuments?.Count ?? 0}");
-
-        if (workers != null)
+        // userId parametresi eklendi
+        private async Task UpdateWorkersAsync(string autoParkId, List<Worker> workers, List<IFormFile> workerDocuments, string userId)
         {
-            for (int i = 0; i < workers.Count; i++)
-            {
-                var hasNewFile = workerDocuments != null && 
-                                 i < workerDocuments.Count && 
-                                 workerDocuments[i] != null;
-                
-                Console.WriteLine($"\nWorker {i}:");
-                Console.WriteLine($"WORKERS : {workers[i].Id}");
-                Console.WriteLine($"  ID: '{workers[i].Id}'");
-                Console.WriteLine($"  Name: {workers[i].Name}");
-                Console.WriteLine($"  Mevcut Belge: {(workers[i].IdentityDocument != null ? "VAR" : "YOK")}");
-                Console.WriteLine($"  Yeni Dosya: {(hasNewFile ? workerDocuments[i].FileName : "YOK")}");
-            }
-        }
-        Console.WriteLine("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
-
-        var currentWorkers = await _workerService.GetAllWorkers(autoParkId);
-        
-        if (workers == null || workers.Count == 0)
-        {
-            foreach (var currentWorker in currentWorkers)
-            {
-                // ✅ GÜVENLİ SİLME
-                if (currentWorker.IdentityDocument?.FirebaseStoragePath != null)
-                {
-                    try
-                    {
-                        await _fileStorageService.DeleteFileAsync(currentWorker.IdentityDocument.FirebaseStoragePath);
-                        Console.WriteLine($"  🗑️ Belge silindi: {currentWorker.IdentityDocument.FirebaseStoragePath}");
-                    }
-                    catch (Exception ex)
-                    {
-                        Console.WriteLine($"  ⚠️ Belge silme hatası (devam ediliyor): {ex.Message}");
-                    }
-                }
-                
-                try
-                {
-                    await _authUserService.DeleteAsync(currentWorker.Id);
-                }
-                catch (Exception ex)
-                {
-                    Console.WriteLine($"  ⚠️ Auth silme hatası (devam ediliyor): {ex.Message}");
-                }
-            }
-            
-            await _workerService.DeleteAllWorkers(autoParkId);
-            Console.WriteLine("✅ Tüm çalışanlar silindi");
-            return;
-        }
-
-        var incomingWorkerIds = workers
-            .Where(w => !string.IsNullOrWhiteSpace(w.Id))
-            .Select(w => w.Id.Trim())
-            .ToHashSet();
-        
-        var workersToDelete = currentWorkers.Where(w => !incomingWorkerIds.Contains(w.Id)).ToList();
-        
-        foreach (var workerToDelete in workersToDelete)
-        {
-            // ✅ GÜVENLİ SİLME
-            if (workerToDelete.IdentityDocument?.FirebaseStoragePath != null)
-            {
-                try
-                {
-                    await _fileStorageService.DeleteFileAsync(workerToDelete.IdentityDocument.FirebaseStoragePath);
-                    Console.WriteLine($"  🗑️ Belge silindi: {workerToDelete.IdentityDocument.FirebaseStoragePath}");
-                }
-                catch (Exception ex)
-                {
-                    Console.WriteLine($"  ⚠️ Belge silme hatası (devam ediliyor): {ex.Message}");
-                }
-            }
-            
             try
-            {
-                await _authUserService.DeleteAsync(workerToDelete.Id);
-                await _workerService.DeleteWorker(workerToDelete.Id);
-                Console.WriteLine($"✅ Çalışan silindi: {workerToDelete.Id}");
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"⚠️ Worker silme hatası: {ex.Message}");
-            }
-        }
+            {   
+                // ... (Konsol logları) ...
 
-        for (int i = 0; i < workers.Count; i++)
-        {
-            var worker = workers[i];
-            worker.AutoParkId = autoParkId;
-            
-            bool isNewWorker = string.IsNullOrWhiteSpace(worker.Id);
-            bool hasNewFile = workerDocuments != null && 
-                              i < workerDocuments.Count && 
-                              workerDocuments[i] != null;
-            
-            Console.WriteLine($"\n📝 Worker {i} İşleniyor:");
-            Console.WriteLine($"  - Yeni Worker: {isNewWorker}");
-            Console.WriteLine($"  - Yeni Dosya: {hasNewFile}");
-            
-            if (isNewWorker)
-            {
-                var workerId = Guid.NewGuid().ToString();
-                worker.Id = workerId;
+                var currentWorkers = await _workerService.GetAllWorkers(autoParkId);
                 
-                if (hasNewFile)
+                if (workers == null || workers.Count == 0)
                 {
-                    try
+                    foreach (var currentWorker in currentWorkers)
                     {
-                        var fileDocument = await UploadWorkerDocumentAsync(workerDocuments[i], workerId);
-                        worker.IdentityDocument = fileDocument;
-                        Console.WriteLine($"  ✅ Yeni belge yüklendi: {workerDocuments[i].FileName}");
-                    }
-                    catch (Exception ex)
-                    {
-                        Console.WriteLine($"  ❌ Belge yükleme hatası: {ex.Message}");
-                        throw;
-                    }
-                }
-                
-                await _workerService.CreateWorkerWithId(autoParkId, worker, workerId);
-                Console.WriteLine($"  ✅ Yeni çalışan oluşturuldu: {workerId}");
-            }
-            else
-            {
-                var workerId = worker.Id.Trim();
-                var existingWorker = currentWorkers.FirstOrDefault(w => w.Id == workerId);
-                
-                if (existingWorker == null)
-                {
-                    Console.WriteLine($"  ⚠️ Worker {workerId} bulunamadı, yeni oluşturulacak");
-                    await _workerService.CreateWorkerWithId(autoParkId, worker, workerId);
-                    continue;
-                }
-                
-                if (hasNewFile)
-                {
-                    Console.WriteLine($"  🔄 Yeni dosya yükleniyor: {workerDocuments[i].FileName}");
-                    
-                    // ✅ ESKİ DOSYAYI GÜVENLİ SİL
-                    if (existingWorker.IdentityDocument?.FirebaseStoragePath != null)
-                    {
-                        Console.WriteLine($"  📂 Eski dosya path: '{existingWorker.IdentityDocument.FirebaseStoragePath}'");
-                        
-                        // ✅ Path geçerli mi kontrol et
-                        if (!string.IsNullOrWhiteSpace(existingWorker.IdentityDocument.FirebaseStoragePath))
+                        if (currentWorker.IdentityDocument?.FirebaseStoragePath != null)
                         {
                             try
                             {
-                                await _fileStorageService.DeleteFileAsync(existingWorker.IdentityDocument.FirebaseStoragePath);
-                                Console.WriteLine($"  🗑️ Eski belge silindi");
+                                await _fileStorageService.DeleteFileAsync(currentWorker.IdentityDocument.FirebaseStoragePath);
                             }
-                            catch (Exception ex)
+                            catch { }
+                        }
+                        
+                        try { await _authUserService.DeleteAsync(currentWorker.Id); } catch { }
+                    }
+                    
+                    // Service loglayacak
+                    await _workerService.DeleteAllWorkers(autoParkId, userId);
+                    return;
+                }
+
+                var incomingWorkerIds = workers
+                    .Where(w => !string.IsNullOrWhiteSpace(w.Id))
+                    .Select(w => w.Id.Trim())
+                    .ToHashSet();
+                
+                var workersToDelete = currentWorkers.Where(w => !incomingWorkerIds.Contains(w.Id)).ToList();
+                
+                foreach (var workerToDelete in workersToDelete)
+                {
+                    if (workerToDelete.IdentityDocument?.FirebaseStoragePath != null)
+                    {
+                        try { await _fileStorageService.DeleteFileAsync(workerToDelete.IdentityDocument.FirebaseStoragePath); } catch { }
+                    }
+                    
+                    try
+                    {
+                        await _authUserService.DeleteAsync(workerToDelete.Id);
+                        // Service loglayacak
+                        await _workerService.DeleteWorker(workerToDelete.Id, userId);
+                    }
+                    catch (Exception ex) { Console.WriteLine($"Error: {ex.Message}"); }
+                }
+
+                for (int i = 0; i < workers.Count; i++)
+                {
+                    var worker = workers[i];
+                    worker.AutoParkId = autoParkId;
+                    
+                    bool isNewWorker = string.IsNullOrWhiteSpace(worker.Id);
+                    bool hasNewFile = workerDocuments != null && i < workerDocuments.Count && workerDocuments[i] != null;
+                    
+                    if (isNewWorker)
+                    {
+                        var workerId = Guid.NewGuid().ToString();
+                        worker.Id = workerId;
+                        if (hasNewFile)
+                        {
+                            var fileDocument = await UploadWorkerDocumentAsync(workerDocuments[i], workerId);
+                            worker.IdentityDocument = fileDocument;
+                        }
+                        // Service loglayacak
+                        await _workerService.CreateWorkerWithId(autoParkId, worker, workerId, userId);
+                    }
+                    else
+                    {
+                        var workerId = worker.Id.Trim();
+                        var existingWorker = currentWorkers.FirstOrDefault(w => w.Id == workerId);
+                        
+                        if (existingWorker == null)
+                        {
+                            // Service loglayacak
+                            await _workerService.CreateWorkerWithId(autoParkId, worker, workerId, userId);
+                            continue;
+                        }
+                        
+                        if (hasNewFile)
+                        {
+                            if (!string.IsNullOrWhiteSpace(existingWorker.IdentityDocument?.FirebaseStoragePath))
                             {
-                                Console.WriteLine($"  ⚠️ Eski belge silinemedi (devam ediliyor): {ex.Message}");
-                                // ✅ Hata olsa da devam et
+                                try { await _fileStorageService.DeleteFileAsync(existingWorker.IdentityDocument.FirebaseStoragePath); } catch { }
                             }
+                            var fileDocument = await UploadWorkerDocumentAsync(workerDocuments[i], workerId);
+                            worker.IdentityDocument = fileDocument;
                         }
                         else
                         {
-                            Console.WriteLine($"  ⚠️ Eski dosya path boş, silme atlanıyor");
+                            if (worker.IdentityDocument == null)
+                                worker.IdentityDocument = existingWorker.IdentityDocument;
                         }
-                    }
-                    else
-                    {
-                        Console.WriteLine($"  ℹ️ Mevcut worker'da IdentityDocument yok");
-                    }
-                    
-                    // ✅ YENİ DOSYAYI YÜKLE
-                    try
-                    {
-                        var fileDocument = await UploadWorkerDocumentAsync(workerDocuments[i], workerId);
-                        worker.IdentityDocument = fileDocument;
-                        Console.WriteLine($"  ✅ Yeni belge yüklendi");
-                    }
-                    catch (Exception ex)
-                    {
-                        Console.WriteLine($"  ❌ Yeni belge yükleme hatası: {ex.Message}");
-                        throw;
+                        
+                        // Service loglayacak
+                        await _workerService.UpdateWorker(autoParkId, workerId, worker, userId);
                     }
                 }
-                else
-                {
-                    Console.WriteLine($"  ℹ️ Yeni dosya yok");
-                    
-                    if (worker.IdentityDocument != null)
-                    {
-                        Console.WriteLine($"  ✅ Frontend'den mevcut belge bilgisi geldi, korunuyor");
-                    }
-                    else
-                    {
-                        Console.WriteLine($"  ℹ️ Mevcut belge korunuyor");
-                        worker.IdentityDocument = existingWorker.IdentityDocument;
-                    }
-                }
-                
-                await _workerService.UpdateWorker(autoParkId, workerId, worker);
-                
-                Console.WriteLine($"  ✅ Çalışan güncellendi: {workerId}");
+            }
+            catch (Exception ex)
+            {
+                throw new Exception($"Worker güncelleme hatası: {ex.Message}", ex);
             }
         }
-        
-        Console.WriteLine("\n✅ UpdateWorkersAsync TAMAMLANDI");
-    }
-    catch (Exception ex)
-    {
-        Console.WriteLine($"❌ UpdateWorkersAsync HATASI: {ex.Message}");
-        throw new Exception($"Worker güncelleme hatası: {ex.Message}", ex);
-    }
-}
 
-        private async Task UpdateParkingSpotsSubcollectionAsync(string autoParkId, List<ParkingSpot> parkingSpots)
+        // userId parametresi eklendi
+        private async Task UpdateParkingSpotsSubcollectionAsync(string autoParkId, List<ParkingSpot> parkingSpots, string userId)
         {
-            await _parkSpotService.DeleteAllParkingSpotsAsync(autoParkId);
-            await _parkSpotService.CreateBulkParkingSpotsAsync(autoParkId, parkingSpots);
+            // Service loglayacak
+            await _parkSpotService.DeleteAllParkingSpotsAsync(autoParkId, userId);
+            await _parkSpotService.CreateBulkParkingSpotsAsync(autoParkId, parkingSpots, userId);
         }
 
-        private async Task DeleteAllSubcollectionsAsync(string autoParkId)
+        // userId parametresi eklendi
+        private async Task DeleteAllSubcollectionsAsync(string autoParkId, string userId)
         {
             try
             {
                 var workers = await _workerService.GetAllWorkers(autoParkId);
                 foreach (var worker in workers)
                 {
-                    if (worker.IdentityDocument != null && 
-                        !string.IsNullOrEmpty(worker.IdentityDocument.FirebaseStoragePath))
+                    if (worker.IdentityDocument != null && !string.IsNullOrEmpty(worker.IdentityDocument.FirebaseStoragePath))
                     {
                         await _fileStorageService.DeleteFileAsync(worker.IdentityDocument.FirebaseStoragePath);
                     }
@@ -767,13 +650,16 @@ private async Task UpdateWorkersAsync(string autoParkId, List<Worker> workers, L
             catch { }
 
             await _firebaseService.DeleteEntireSubCollection(autoparkCollection, autoParkId, imagesSubCollection);
-            await _pricingService.DeleteAllPricing(autoParkId);
-            await _workerService.DeleteAllWorkers(autoParkId);
-            await _parkSpotService.DeleteAllParkingSpotsAsync(autoParkId);
+            
+            // Alt servisler userId ile çağrılıyor -> Loglama yapılacak
+            await _pricingService.DeleteAllPricing(autoParkId, userId);
+            await _workerService.DeleteAllWorkers(autoParkId, userId);
+            await _parkSpotService.DeleteAllParkingSpotsAsync(autoParkId, userId);
         }
 
         private async Task<ParsedRequest> ParseRequestAsync(IFormCollection form, string id = null)
         {
+            // ParseRequest metodunda değişiklik yok, aynı kalıyor
             var result = new ParsedRequest();
 
             if (!form.ContainsKey("autoPark"))
@@ -796,7 +682,6 @@ private async Task UpdateWorkersAsync(string autoParkId, List<Worker> workers, L
             if (autoParkData?.Info == null)
                 throw new ValidationException("AutoPark Info verisi null.");
 
-            // Images
             result.ParkingLotImages = new List<IFormFile>();
             int imageIndex = 0;
             while (true)
@@ -810,7 +695,6 @@ private async Task UpdateWorkersAsync(string autoParkId, List<Worker> workers, L
                 else break;
             }
 
-            // Existing images (update için)
             if (!string.IsNullOrEmpty(id))
             {
                 var existingImagesJson = form.ContainsKey("existingImages") ? form["existingImages"].ToString() : "[]";
@@ -824,7 +708,6 @@ private async Task UpdateWorkersAsync(string autoParkId, List<Worker> workers, L
                 }
             }
 
-            // Pricing, Workers, ParkingSpots
             var pricingJson = form.ContainsKey("pricing") ? form["pricing"].ToString() : "[]";
             var pricingData = JsonSerializer.Deserialize<List<PricingDto>>(pricingJson) ?? new List<PricingDto>();
 
@@ -848,21 +731,16 @@ private async Task UpdateWorkersAsync(string autoParkId, List<Worker> workers, L
             var parkingSpotsJson = form.ContainsKey("parkingSpots") ? form["parkingSpots"].ToString() : "[]";
             var parkingSpotsData = JsonSerializer.Deserialize<List<ParkingSpotDto>>(parkingSpotsJson) ?? new List<ParkingSpotDto>();
 
-            // AutoMapper ile dönüştür
             result.AutoPark = _mapper.Map<AutoPark>(autoParkData);
             result.PricingList = _mapper.Map<List<Pricing>>(pricingData);
             result.Workers = _mapper.Map<List<Worker>>(workersInfo);
             result.ParkingSpots = _mapper.Map<List<ParkingSpot>>(parkingSpotsData);
-             for (int i = 0; i < workersInfo.Count; i++)
+            
+            for (int i = 0; i < workersInfo.Count; i++)
             {
                 if (workersInfo[i].IdentityDocument != null)
                 {
                     result.Workers[i].IdentityDocument = workersInfo[i].IdentityDocument;
-                    Console.WriteLine($"✅ Worker {i} mevcut belgesi korundu: {workersInfo[i].IdentityDocument.FileName}");
-                }
-                else
-                {
-                    Console.WriteLine($"ℹ️ Worker {i} için mevcut belge yok");
                 }
             }
             return result;

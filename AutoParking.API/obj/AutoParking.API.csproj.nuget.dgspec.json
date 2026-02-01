@@ -1,17 +1,17 @@
 {
   "format": 1,
   "restore": {
-    "C:\\Users\\Sistem\\AutoParking\\AutoParking.Api\\AutoParking.Api.csproj": {}
+    "C:\\Users\\Sistem\\AutoParking\\Autoparking.API\\AutoParking.API.csproj": {}
   },
   "projects": {
-    "C:\\Users\\Sistem\\AutoParking\\AutoParking.Api\\AutoParking.Api.csproj": {
+    "C:\\Users\\Sistem\\AutoParking\\Autoparking.API\\AutoParking.API.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "C:\\Users\\Sistem\\AutoParking\\AutoParking.Api\\AutoParking.Api.csproj",
+        "projectUniqueName": "C:\\Users\\Sistem\\AutoParking\\Autoparking.API\\AutoParking.API.csproj",
         "projectName": "AutoParking.API",
-        "projectPath": "C:\\Users\\Sistem\\AutoParking\\AutoParking.Api\\AutoParking.Api.csproj",
+        "projectPath": "C:\\Users\\Sistem\\AutoParking\\Autoparking.API\\AutoParking.API.csproj",
         "packagesPath": "C:\\Users\\Sistem\\.nuget\\packages\\",
-        "outputPath": "C:\\Users\\Sistem\\AutoParking\\AutoParking.Api\\obj\\",
+        "outputPath": "C:\\Users\\Sistem\\AutoParking\\Autoparking.API\\obj\\",
         "projectStyle": "PackageReference",
         "configFilePaths": [
           "C:\\Users\\Sistem\\AppData\\Roaming\\NuGet\\NuGet.Config",

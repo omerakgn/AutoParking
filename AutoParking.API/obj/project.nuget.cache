@@ -1,8 +1,8 @@
 {
   "version": 2,
-  "dgSpecHash": "502Uef1W8UA=",
+  "dgSpecHash": "BySnMaP1G8U=",
   "success": true,
-  "projectFilePath": "C:\\Users\\Sistem\\AutoParking\\AutoParking.Api\\AutoParking.Api.csproj",
+  "projectFilePath": "C:\\Users\\Sistem\\AutoParking\\Autoparking.API\\AutoParking.API.csproj",
   "expectedPackageFiles": [
     "C:\\Users\\Sistem\\.nuget\\packages\\automapper\\14.0.0\\automapper.14.0.0.nupkg.sha512",
     "C:\\Users\\Sistem\\.nuget\\packages\\bcrypt.net-next\\4.0.3\\bcrypt.net-next.4.0.3.nupkg.sha512",

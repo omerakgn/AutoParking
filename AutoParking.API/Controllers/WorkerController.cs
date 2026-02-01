@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Authorization;
 using AutoParking.Application.DTOs;
 using AutoParking.Core.Interfaces;
 using AutoMapper;
+using System.Security.Claims; // EKLENDİ
 
 namespace AutoParking.API.Controllers
 {
@@ -26,6 +27,22 @@ namespace AutoParking.API.Controllers
             _authUserService = authUserService;
         }
 
+        // --- YARDIMCI METOT ---
+        private async Task<string> GetUserIdAsync()
+        {
+            var userId = User.FindFirst("user_id")?.Value ?? 
+                         User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            
+            if (!string.IsNullOrEmpty(userId)) 
+                return userId;
+
+            if (Request.Headers.TryGetValue("Authorization", out var authHeader))
+            {
+                var token = authHeader.ToString().Replace("Bearer ", "");
+                return await _authUserService.GetUidFromToken(token);
+            }
+            return "unknown_user";
+        }
 
         [HttpGet("{workerId}/autopark")]
         public async Task<ActionResult<string>> GetAutoParkIdByWorkerId(string workerId)
@@ -49,10 +66,7 @@ namespace AutoParking.API.Controllers
                 return NotFound(new { Success = false, Message = "Otoparka ait spot bulunamadı" });
 
             return Ok(parkingspots);
-
-
         }
-        
 
         [HttpGet("{autoparkId}/{spotId}/get-parkingspots-details")]
         public async Task<IActionResult> GetParkingSpotDetails(string autoparkId, string spotId)
@@ -62,11 +76,6 @@ namespace AutoParking.API.Controllers
                 return NotFound(new { Success = false, Message = "Spot bilgilerine erişilemiyor." });
 
             return Ok(parkingspot);
-
         }
-
-
-        
-
     }
 }

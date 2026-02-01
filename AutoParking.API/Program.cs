@@ -20,12 +20,14 @@ var builder = WebApplication.CreateBuilder(args);
 
 var BaseUrl = builder.Configuration["Urls:BaseUrl"];
 
+
+
 builder.Services.AddCors(options =>
 {
     options.AddDefaultPolicy(policy =>
     {
-        var FrontendUrl = builder.Configuration["Urls:FrontendUrl"];
-        policy.WithOrigins("http://localhost:4200")
+       
+        policy.WithOrigins("https://beforepark.com", "https://www.beforepark.com", "http://76.13.5.86/")
             .AllowAnyHeader()
             .AllowAnyMethod()
             .AllowCredentials();
@@ -43,17 +45,26 @@ builder.Services.AddControllers()
 builder.Services.AddEndpointsApiExplorer();
 
 
+// string projectId = builder.Configuration["Firebase:ProjectId"];
+// string credentialsPath = @"C:\Users\Sistem\AutoParking\AutoParking.API\firebase-credentials.json";
+
+// if (!Path.IsPathRooted(credentialsPath))
+// {
+//     credentialsPath = Path.Combine(Directory.GetCurrentDirectory(), credentialsPath);
+// }
+
+// Environment.SetEnvironmentVariable("GOOGLE_APPLICATION_CREDENTIALS", credentialsPath);
+// var db = FirestoreDb.Create(projectId);
+// builder.Services.AddSingleton(db);
+
 string projectId = builder.Configuration["Firebase:ProjectId"];
-string credentialsPath = @"C:\Users\Sistem\AutoParking\AutoParking.API\firebase-credentials.json";
 
-if (!Path.IsPathRooted(credentialsPath))
+builder.Services.AddSingleton(provider =>
 {
-    credentialsPath = Path.Combine(Directory.GetCurrentDirectory(), credentialsPath);
-}
+    return FirestoreDb.Create(projectId);
+});
 
-Environment.SetEnvironmentVariable("GOOGLE_APPLICATION_CREDENTIALS", credentialsPath);
-var db = FirestoreDb.Create(projectId);
-builder.Services.AddSingleton(db);
+FirebaseApp.Create();
 
 
 builder.Services.AddScoped<IFirebaseService, FirebaseService>();
@@ -71,14 +82,15 @@ builder.Services.AddScoped<IPricingService, PricingService>();
 builder.Services.AddScoped<IAuthUserService, AuthUserService>();
 builder.Services.AddScoped<ICompleteAutoParkService, CompleteAutoParkService>();
 builder.Services.AddScoped<IEmailService,EmailService>();
+builder.Services.AddSingleton<IAuditLogService, SimpleAuditLogService>();
 
 builder.Services.AddAutoMapper(AppDomain.CurrentDomain.GetAssemblies());
 
-FirebaseApp.Create(new AppOptions()
-{
-    Credential = GoogleCredential.FromFile("C:\\Users\\Sistem\\AutoParking\\AutoParking.API\\firebase-credentials.json"),
+// FirebaseApp.Create(new AppOptions()
+// {
+//     Credential = GoogleCredential.FromFile("C:\\Users\\Sistem\\AutoParking\\AutoParking.API\\firebase-credentials.json"),
    
-});
+// });
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
@@ -110,6 +122,8 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         };
     });
 var app = builder.Build();
+
+
 
 if (!app.Environment.IsDevelopment())
 {

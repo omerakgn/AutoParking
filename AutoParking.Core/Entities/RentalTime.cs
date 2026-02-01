@@ -6,7 +6,7 @@ namespace AutoParking.Core.Entities
     public class RentalTime
     {
         [FirestoreDocumentId]
-        public int Id { get; set; }
+        public string? Id { get; set; }
 
         [FirestoreProperty]
         public DateTime StartTime { get; set; }
@@ -17,14 +17,39 @@ namespace AutoParking.Core.Entities
         [FirestoreProperty]
         public DateTime CreatedAt { get; set; }
         
-        [FirestoreProperty]
         public ParkingSpotType SpotType { get; set; }
+
+        [FirestoreProperty("SpotType")] 
+        public string SpotTypeString
+        {
+            get 
+            { 
+                // Kaydederken: Enum -> String (Örn: "Standard")
+                return SpotType.ToString(); 
+            }
+            set 
+            {
+                // Okurken: String -> Enum (Örn: "Standard" -> SpotType.Standard)
+                if (Enum.TryParse<ParkingSpotType>(value, true, out var parsedEnum))
+                {
+                    SpotType = parsedEnum;
+                }
+                else
+                {
+                    // Eğer veritabanındaki yazı Enum'da yoksa varsayılan bir değer ata
+                    SpotType = ParkingSpotType.Standard; 
+                }
+            }
+        }
         
         [FirestoreProperty]
         public string? OccupiedBy { get; set; } = "System";
         
         [FirestoreProperty]
         public string VehicleId { get; set; }
+
+        [FirestoreProperty]
+        public string? status {get; set; }
 
     }
 }
