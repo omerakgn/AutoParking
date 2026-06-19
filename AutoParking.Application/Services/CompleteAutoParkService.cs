@@ -66,7 +66,7 @@ namespace AutoParking.Application.Services
                 autoPark.Id = Guid.NewGuid().ToString();
                 autoPark.Info.OwnerId = uid;
                 autoPark.Info.CreatedAt = DateTime.UtcNow;
-                
+                autoPark.ApiKey = GenerateApiKey();
                 // Doğrudan Firebase servisi kullanıldığı için LOG'u burada elle atıyoruz
                 var autoParkId = await _firebaseService.AddDocumentWithDocId(
                     autoparkCollection, 
@@ -762,5 +762,14 @@ namespace AutoParking.Application.Services
         }
 
         #endregion
+
+
+        private static string GenerateApiKey()
+        {
+            var bytes = System.Security.Cryptography.RandomNumberGenerator.GetBytes(32);
+            return Convert.ToBase64String(bytes)
+                .Replace("+", "").Replace("/", "").Replace("=", "");
+        }
     }
+    
 }

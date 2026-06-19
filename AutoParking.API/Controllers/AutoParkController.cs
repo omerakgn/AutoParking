@@ -61,6 +61,9 @@ namespace AutoParking.API.Controllers
             try
             {
                 var autoParks = await _autoParkService.GetAllAutoParks();
+                foreach (var ap in autoParks)   
+                    ap.ApiKey = null;
+
                 return Ok(autoParks);
             }
             catch (Exception ex)
@@ -78,6 +81,8 @@ namespace AutoParking.API.Controllers
                 if (autoPark == null)
                     return NotFound(new { Success = false, Message = "AutoPark bulunamadı" });
                 
+                autoPark.ApiKey = null; 
+
                 return Ok(new { Success = true, Data = autoPark });
             }
             catch (Exception ex)
@@ -193,6 +198,9 @@ namespace AutoParking.API.Controllers
 
                 if (!parkingLots.Any())
                     return NotFound(new { Success = false, Message = "Size ait otopark bulunamadı" });
+
+                foreach (var ap in parkingLots)  
+                    ap.ApiKey = null;
 
                 return Ok(new { Success = true, Data = parkingLots });
             }

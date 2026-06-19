@@ -585,5 +585,85 @@ namespace AutoParking.Infrastructure.Services
             }
         }
 
+        public async Task IncrementFields(string collectionName, string documentId, Dictionary<string, double> increments)
+        {
+            try
+            {
+                var docRef = _db.Collection(collectionName).Document(documentId);
+                var updates = new Dictionary<string, object>();
+                foreach (var kvp in increments)
+                    updates[kvp.Key] = FieldValue.Increment(kvp.Value); // "Earnings.TotalEarnings" gibi nested path
+
+                await docRef.UpdateAsync(updates);
+            }
+            catch (Exception ex)
+            {
+                throw new Exception($"Error incrementing fields: {ex.Message}");
+            }
+        }
+
+        // Girişte spot rezerve et: dolu değilse 1 azalt ve true dön, dolu ise false dön
+        public async Task<bool> TryDecrementAvailableSpotsAsync(string collectionName, string docId)
+        {
+            return await _db.RunTransactionAsync(async transaction =>
+            {
+                var docRef = _db.Collection(collectionName).Document(docId);
+                var snapshot = await transaction.GetSnapshotAsync(docRef);
+
+                if (!snapshot.Exists || !snapshot.ContainsField("Info.AvailableSpots"))
+                    return false;
+
+                var available = snapshot.GetValue<int>("Info.AvailableSpots");
+
+                if (available <= 0)
+                    return false; // otopark dolu
+
+                transaction.Update(docRef, "Info.AvailableSpots", available - 1);
+                return true;
+            });
+        }
+
+        // Çıkışta spot serbest bırak: TotalSpots'u aşmadan 1 artır
+        public async Task IncrementAvailableSpotsAsync(string collectionName, string docId)
+        {
+            await _db.RunTransactionAsync(async transaction =>
+            {
+                var docRef = _db.Collection(collectionName).Document(docId);
+                var snapshot = await transaction.GetSnapshotAsync(docRef);
+
+                if (!snapshot.Exists || !snapshot.ContainsField("Info.AvailableSpots"))
+                    return false;
+
+                var available = snapshot.GetValue<int>("Info.AvailableSpots");
+                var total = snapshot.ContainsField("Info.TotalSpots")
+                    ? snapshot.GetValue<int>("Info.TotalSpots")
+                    : int.MaxValue;
+
+                // Sadece üst sınırı aşmıyorsa artır; zaten max ise dokunma (çakışma engeli)
+                if (available < total)
+                    transaction.Update(docRef, "Info.AvailableSpots", available + 1);
+
+                return true;
+            });
+        }
+
+        public async Task IncrementOrCreateFields(string collectionName, string documentId, Dictionary<string, object> baseFields, Dictionary<string, double> increments)
+        {
+            try
+            {
+                var docRef = _db.Collection(collectionName).Document(documentId);
+
+                var data = new Dictionary<string, object>(baseFields);
+                foreach (var kvp in increments)
+                    data[kvp.Key] = FieldValue.Increment(kvp.Value);
+
+                await docRef.SetAsync(data, SetOptions.MergeAll);
+            }
+            catch (Exception ex)
+            {
+                throw new Exception($"Error incrementing/creating fields: {ex.Message}");
+            }
+        }
+
     }
 } 

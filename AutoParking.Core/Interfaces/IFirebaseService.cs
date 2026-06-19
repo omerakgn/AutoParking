@@ -30,5 +30,13 @@ namespace AutoParking.Core.Interfaces
         Task DeleteSubCollectionWithConditionAsync(string fullPath, Func<DocumentSnapshot, bool> condition);
 
         Task DeleteSubCollectionRecursive(string collectionName, string docId, string subCollectionName);
+        Task IncrementFields(string collectionName, string documentId, Dictionary<string, double> increments);
+
+        // Girişte: otopark dolu değilse AvailableSpots'u 1 azaltır (true), doluysa dokunmaz (false)
+        Task<bool> TryDecrementAvailableSpotsAsync(string collectionName, string docId);
+
+        // Çıkışta: AvailableSpots'u 1 artırır, TotalSpots'u aşmaz
+        Task IncrementAvailableSpotsAsync(string collectionName, string docId);
+        Task IncrementOrCreateFields(string collectionName, string documentId, Dictionary<string, object> baseFields, Dictionary<string, double> increments);
     }
 } 

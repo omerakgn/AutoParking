@@ -59,6 +59,16 @@ builder.Services.AddEndpointsApiExplorer();
 
 string projectId = builder.Configuration["Firebase:ProjectId"];
 
+// Local'de kimlik dosyasını tanıt; production'da ortam (ADC) hallediyor.
+var credentialsPath = builder.Configuration["Firebase:CredentialsPath"];
+if (!string.IsNullOrEmpty(credentialsPath))
+{
+    if (!Path.IsPathRooted(credentialsPath))
+        credentialsPath = Path.Combine(Directory.GetCurrentDirectory(), credentialsPath);
+
+    Environment.SetEnvironmentVariable("GOOGLE_APPLICATION_CREDENTIALS", credentialsPath);
+}
+
 builder.Services.AddSingleton(provider =>
 {
     return FirestoreDb.Create(projectId);
@@ -83,6 +93,9 @@ builder.Services.AddScoped<IAuthUserService, AuthUserService>();
 builder.Services.AddScoped<ICompleteAutoParkService, CompleteAutoParkService>();
 builder.Services.AddScoped<IEmailService,EmailService>();
 builder.Services.AddSingleton<IAuditLogService, SimpleAuditLogService>();
+builder.Services.AddScoped<IParkingSessionService, ParkingSessionService>();
+builder.Services.AddScoped<IPaymentService, PaymentService>();
+builder.Services.AddScoped<IEarningsService, EarningsService>();
 
 builder.Services.AddAutoMapper(AppDomain.CurrentDomain.GetAssemblies());
 

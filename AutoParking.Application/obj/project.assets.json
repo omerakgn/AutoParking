@@ -1698,34 +1698,32 @@
     ]
   },
   "packageFolders": {
-    "C:\\Users\\Sistem\\.nuget\\packages\\": {}
+    "C:\\Users\\Omer\\.nuget\\packages\\": {}
   },
   "project": {
     "version": "1.0.0",
     "restore": {
-      "projectUniqueName": "C:\\Users\\Sistem\\AutoParking\\AutoParking.Application\\AutoParking.Application.csproj",
+      "projectUniqueName": "C:\\Users\\Omer\\Documents\\GitHub\\AutoParking\\AutoParking.Application\\AutoParking.Application.csproj",
       "projectName": "AutoParking.Application",
-      "projectPath": "C:\\Users\\Sistem\\AutoParking\\AutoParking.Application\\AutoParking.Application.csproj",
-      "packagesPath": "C:\\Users\\Sistem\\.nuget\\packages\\",
-      "outputPath": "C:\\Users\\Sistem\\AutoParking\\AutoParking.Application\\obj\\",
+      "projectPath": "C:\\Users\\Omer\\Documents\\GitHub\\AutoParking\\AutoParking.Application\\AutoParking.Application.csproj",
+      "packagesPath": "C:\\Users\\Omer\\.nuget\\packages\\",
+      "outputPath": "C:\\Users\\Omer\\Documents\\GitHub\\AutoParking\\AutoParking.Application\\obj\\",
       "projectStyle": "PackageReference",
       "configFilePaths": [
-        "C:\\Users\\Sistem\\AppData\\Roaming\\NuGet\\NuGet.Config",
-        "C:\\Program Files (x86)\\NuGet\\Config\\Microsoft.VisualStudio.Offline.config"
+        "C:\\Users\\Omer\\AppData\\Roaming\\NuGet\\NuGet.Config"
       ],
       "originalTargetFrameworks": [
         "net8.0"
       ],
       "sources": {
-        "C:\\Program Files (x86)\\Microsoft SDKs\\NuGetPackages\\": {},
         "https://api.nuget.org/v3/index.json": {}
       },
       "frameworks": {
         "net8.0": {
           "targetAlias": "net8.0",
           "projectReferences": {
-            "C:\\Users\\Sistem\\AutoParking\\AutoParking.Core\\AutoParking.Core.csproj": {
-              "projectPath": "C:\\Users\\Sistem\\AutoParking\\AutoParking.Core\\AutoParking.Core.csproj"
+            "C:\\Users\\Omer\\Documents\\GitHub\\AutoParking\\AutoParking.Core\\AutoParking.Core.csproj": {
+              "projectPath": "C:\\Users\\Omer\\Documents\\GitHub\\AutoParking\\AutoParking.Core\\AutoParking.Core.csproj"
             }
           }
         }
@@ -1782,7 +1780,7 @@
             "privateAssets": "all"
           }
         },
-        "runtimeIdentifierGraphPath": "C:\\Program Files\\dotnet\\sdk\\8.0.407/PortableRuntimeIdentifierGraph.json"
+        "runtimeIdentifierGraphPath": "C:\\Program Files\\dotnet\\sdk\\8.0.417/PortableRuntimeIdentifierGraph.json"
       }
     }
   }

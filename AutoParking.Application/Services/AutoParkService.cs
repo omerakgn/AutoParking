@@ -64,7 +64,7 @@ namespace AutoParking.Application.Services
             
             autoPark.Info.OwnerId = uid;
             autoPark.Info.CreatedAt = DateTime.UtcNow;
-            
+            autoPark.ApiKey = GenerateApiKey();
             var docId = await _firebaseService.AddDocument(autoparkCollection, autoPark);
 
             // LOGLAMA
@@ -190,42 +190,42 @@ namespace AutoParking.Application.Services
             return await GetActiveParkingLotsByOwnerIdAsync(uid);
         }
 
-        public async Task<object> GetCompleteAutoParkWithToken(string id, string token)
-        {
-            try
-            {
-                var uid = await _authUserService.GetUidFromToken(token);
-                var autoPark = await _firebaseService.GetDocument<AutoPark>(autoparkCollection, id);
+        // public async Task<object> GetCompleteAutoParkWithToken(string id, string token)
+        // {
+        //     try
+        //     {
+        //         var uid = await _authUserService.GetUidFromToken(token);
+        //         var autoPark = await _firebaseService.GetDocument<AutoPark>(autoparkCollection, id);
                 
-                if (autoPark?.Info.OwnerId != uid)
-                    throw new UnauthorizedAccessException("Bu otopark size ait değil");
+        //         if (autoPark?.Info.OwnerId != uid)
+        //             throw new UnauthorizedAccessException("Bu otopark size ait değil");
 
-                var workers = await _firebaseService.GetSubCollectionDocuments<Worker>(
-                    autoparkCollection, id, workersSubCollection);
+        //         var workers = await _firebaseService.GetSubCollectionDocuments<Worker>(
+        //             autoparkCollection, id, workersSubCollection);
                 
-                var parkingSpots = await _firebaseService.GetSubCollectionDocuments<ParkingSpot>(
-                    autoparkCollection, id, parkingSpotsCollection);
+        //         var parkingSpots = await _firebaseService.GetSubCollectionDocuments<ParkingSpot>(
+        //             autoparkCollection, id, parkingSpotsCollection);
                 
-                var pricing = await _firebaseService.GetSubCollectionDocuments<Pricing>(
-                    autoparkCollection, id, pricingSubCollection);
+        //         var pricing = await _firebaseService.GetSubCollectionDocuments<Pricing>(
+        //             autoparkCollection, id, pricingSubCollection);
                 
-                var images = await _firebaseService.GetSubCollectionDocuments<ParkingLotImageData>(
-                    autoparkCollection, id, imagesSubCollection);
+        //         var images = await _firebaseService.GetSubCollectionDocuments<ParkingLotImageData>(
+        //             autoparkCollection, id, imagesSubCollection);
 
-                return new
-                {
-                    AutoPark = autoPark,
-                    Workers = workers.ToList(),
-                    ParkingSpots = parkingSpots.ToList(),
-                    Pricing = pricing.ToList(),
-                    Images = images.OrderBy(x => x.Order).ToList()
-                };
-            }
-            catch (Exception ex)
-            {
-                throw new Exception($"Complete AutoPark getirilemedi: {ex.Message}", ex);
-            }
-        }
+        //         return new
+        //         {
+        //             AutoPark = autoPark,
+        //             Workers = workers.ToList(),
+        //             ParkingSpots = parkingSpots.ToList(),
+        //             Pricing = pricing.ToList(),
+        //             Images = images.OrderBy(x => x.Order).ToList()
+        //         };
+        //     }
+        //     catch (Exception ex)
+        //     {
+        //         throw new Exception($"Complete AutoPark getirilemedi: {ex.Message}", ex);
+        //     }
+        // }
 
         public async Task<IEnumerable<AutoPark>> GetAutoParksByCity(string city)
         {
@@ -242,7 +242,12 @@ namespace AutoParking.Application.Services
                 "Info.IsActive", 
                 isActive);
         }
-
+        private static string GenerateApiKey()
+        {
+            var bytes = System.Security.Cryptography.RandomNumberGenerator.GetBytes(32);
+            return Convert.ToBase64String(bytes)
+                .Replace("+", "").Replace("/", "").Replace("=", "");
+        }
 
 
     }

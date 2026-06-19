@@ -9,7 +9,13 @@ namespace AutoParking.Core.Entities
         public string? Id { get; set; }
 
         [FirestoreProperty]
+        public string? ApiKey { get; set; }
+        
+        [FirestoreProperty]
         public required AutoParkInfo Info { get; set; }
+
+        [FirestoreProperty]
+        public AutoParkEarnings? Earnings { get; set; } = new();
 
         public List<ParkingLotImageData> Images { get; set; } = new();
 

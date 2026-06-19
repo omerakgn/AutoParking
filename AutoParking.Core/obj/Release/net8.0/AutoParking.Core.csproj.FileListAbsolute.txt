@@ -11,3 +11,16 @@ C:\Users\Sistem\AutoParking\AutoParking.Core\obj\Release\net8.0\AutoParking.Core
 C:\Users\Sistem\AutoParking\AutoParking.Core\obj\Release\net8.0\refint\AutoParking.Core.dll
 C:\Users\Sistem\AutoParking\AutoParking.Core\obj\Release\net8.0\AutoParking.Core.pdb
 C:\Users\Sistem\AutoParking\AutoParking.Core\obj\Release\net8.0\ref\AutoParking.Core.dll
+C:\Users\Omer\Documents\GitHub\AutoParking\AutoParking.Core\bin\Release\net8.0\AutoParking.Core.deps.json
+C:\Users\Omer\Documents\GitHub\AutoParking\AutoParking.Core\bin\Release\net8.0\AutoParking.Core.dll
+C:\Users\Omer\Documents\GitHub\AutoParking\AutoParking.Core\bin\Release\net8.0\AutoParking.Core.pdb
+C:\Users\Omer\Documents\GitHub\AutoParking\AutoParking.Core\obj\Release\net8.0\AutoParking.Core.csproj.AssemblyReference.cache
+C:\Users\Omer\Documents\GitHub\AutoParking\AutoParking.Core\obj\Release\net8.0\AutoParking.Core.GeneratedMSBuildEditorConfig.editorconfig
+C:\Users\Omer\Documents\GitHub\AutoParking\AutoParking.Core\obj\Release\net8.0\AutoParking.Core.AssemblyInfoInputs.cache
+C:\Users\Omer\Documents\GitHub\AutoParking\AutoParking.Core\obj\Release\net8.0\AutoParking.Core.AssemblyInfo.cs
+C:\Users\Omer\Documents\GitHub\AutoParking\AutoParking.Core\obj\Release\net8.0\AutoParking.Core.csproj.CoreCompileInputs.cache
+C:\Users\Omer\Documents\GitHub\AutoParking\AutoParking.Core\obj\Release\net8.0\AutoParking.Core.sourcelink.json
+C:\Users\Omer\Documents\GitHub\AutoParking\AutoParking.Core\obj\Release\net8.0\AutoParking.Core.dll
+C:\Users\Omer\Documents\GitHub\AutoParking\AutoParking.Core\obj\Release\net8.0\refint\AutoParking.Core.dll
+C:\Users\Omer\Documents\GitHub\AutoParking\AutoParking.Core\obj\Release\net8.0\AutoParking.Core.pdb
+C:\Users\Omer\Documents\GitHub\AutoParking\AutoParking.Core\obj\Release\net8.0\ref\AutoParking.Core.dll

@@ -61,6 +61,40 @@ namespace AutoParking.Infrastructure.Services
             }
         }
 
+        // ✅ KULLANICI İÇİN EMAIL GÖNDERME
+        public async Task SendUserEmailAsync(string toEmail,string fromEmail,string fromName, string subject, string body, bool isHtml = true)
+        {
+            try
+            {
+                Console.WriteLine($"📧 Email gönderiliyor: {toEmail}");
+                Console.WriteLine($"   Konu: {subject}");
+
+                using (var client = new SmtpClient(_smtpHost, _smtpPort))
+                {
+                    client.Credentials = new NetworkCredential(_smtpUsername, _smtpPassword);
+                    client.EnableSsl = true;
+
+                    var mailMessage = new MailMessage
+                    {
+                        From = new MailAddress(fromEmail, fromName),
+                        Subject = subject,
+                        Body = body,
+                        IsBodyHtml = isHtml
+                    };
+
+                    mailMessage.To.Add(toEmail);
+
+                    await client.SendMailAsync(mailMessage);
+
+                    Console.WriteLine($"✅ Email başarıyla gönderildi: {toEmail}");
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"❌ Email gönderme hatası: {ex.Message}");
+                throw new Exception($"Email gönderme hatası: {ex.Message}", ex);
+            }
+        }
         // ✅ ŞİFRE EMAIL'İ GÖNDER
         // EmailService.cs - SendPasswordEmailAsync metodu
 
